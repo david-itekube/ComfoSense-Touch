@@ -150,6 +150,24 @@ namespace comfoair {
     return false;
   }
 
+  bool ComfoMessage::sendAwayDays(uint16_t days) {
+    if (days == 0) {
+      uint8_t cmd[] = { 0x85, 0x15, 0x01, 0x0B };
+      return this->send(sizeof(cmd), cmd);
+    }
+    uint32_t sec = (uint32_t)days * 86400UL;
+    uint8_t cmd[] = {
+      0x84, 0x15, 0x01, 0x0B,
+      0x00, 0x00, 0x00, 0x00,
+      (uint8_t)(sec & 0xFF),
+      (uint8_t)((sec >> 8) & 0xFF),
+      (uint8_t)((sec >> 16) & 0xFF),
+      (uint8_t)((sec >> 24) & 0xFF),
+      0x01
+    };
+    return this->send(sizeof(cmd), cmd);
+  }
+
   bool ComfoMessage::decode(CAN_FRAME *frame, DecodedMessage *message) {
     // Clear the message structure to prevent garbage data
     memset(message, 0, sizeof(DecodedMessage));

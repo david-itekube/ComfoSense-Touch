@@ -22,6 +22,7 @@ namespace comfoair {
       bool send(std::vector<uint8_t> *buf);
       bool decode(CAN_FRAME *frame, DecodedMessage *message);
       bool sendCommand(char const * command);
+      bool sendAwayDays(uint16_t days);
       
       // Time synchronization methods
       bool requestTime();

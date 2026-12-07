@@ -13,6 +13,7 @@ extern "C" {
     void GUI_update_auto_mode_display_from_cpp(bool is_auto);
     void GUI_update_low_2h_display_from_cpp(bool active, int minutes_remaining);
     void GUI_update_bypass_display_from_cpp(int pct, const char* mode);
+    void GUI_update_away_display_from_cpp(bool active, uint16_t days);
 }
 
 namespace comfoair {
@@ -24,6 +25,8 @@ ControlManager::ControlManager()
       speed_before_boost(2),
       current_temp_profile(255),
       auto_mode_active(false),
+      away_active(false),
+      away_days(0),
       bypass_pct(-1),
       boost_timer_active(false),
       boost_end_time(0),
@@ -518,6 +521,34 @@ void ControlManager::setBypassMode(uint8_t mode) {
     #endif
 }
 
+void ControlManager::setAwayDays(uint16_t days) {
+    away_days = days;
+    away_active = (days > 0);
+    GUI_update_away_display_from_cpp(away_active, away_days);
+
+    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+        if (mqtt) {
+            char payload[8];
+            snprintf(payload, sizeof(payload), "%u", (unsigned)days);
+            mqtt->writeToTopic(MQTT_PREFIX "/commands/away_days", payload);
+        }
+    #else
+        if (comfoair) {
+            comfoair->sendAwayDays(days);
+        }
+    #endif
+}
+
+void ControlManager::updateAwayFromCAN(bool active) {
+    last_can_feedback = millis();
+    demo_mode = false;
+    if (active != away_active) {
+        away_active = active;
+        if (!active) away_days = 0;
+        GUI_update_away_display_from_cpp(away_active, away_days);
+    }
+}
+
 // ============================================================================
 // COMMAND SENDERS
 // ============================================================================
@@ -712,6 +743,15 @@ void GUI_update_bypass_display_from_cpp(int pct, const char* mode) {
     lv_label_set_text(GUI_Label__settings__bypass_status, buf);
     GUI_request_display_refresh();
     lv_obj_invalidate(GUI_Label__settings__bypass_status);
+}
+
+void GUI_update_away_display_from_cpp(bool active, uint16_t days) {
+    (void)days;
+    if (!hasDisplay()) return;
+    lv_color_t col = active ? lv_color_hex(0xF97316) : lv_color_hex(0xFFFFFF);
+    lv_obj_set_style_image_recolor(GUI_Image__screen__away_icon, col, LV_PART_MAIN);
+    GUI_request_display_refresh();
+    lv_obj_invalidate(GUI_Image__screen__away_icon);
 }
 
 }  // extern "C"

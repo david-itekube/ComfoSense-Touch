@@ -183,6 +183,17 @@ void control_manager_set_bypass(uint8_t mode) {
     lv_label_set_text(GUI_Label__settings__bypass_status, labels[mode]);
 }
 
+void control_manager_set_away_days(uint16_t days) {
+    if (days > 0) {
+        lv_obj_set_style_image_recolor(GUI_Image__screen__away_icon, lv_color_hex(0xF97316), LV_PART_MAIN);
+        std::printf("[SIM] Away -> %u days\n", (unsigned)days);
+    } else {
+        lv_obj_set_style_image_recolor(GUI_Image__screen__away_icon, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+        std::printf("[SIM] Away -> OFF\n");
+    }
+    lv_obj_invalidate(GUI_Image__screen__away_icon);
+}
+
 uint8_t screen_manager_cycle_ntm_override() {
     static uint8_t mode = 0;
     mode = (mode + 1) % 3;
@@ -198,6 +209,10 @@ void time_manager_set_timezone(uint8_t tz_index) {
     std::printf("[SIM] Timezone index -> %u\n", tz_index);
 }
 
+void error_data_populate_alerts(char* buf, size_t len) {
+    std::snprintf(buf, len, "- Filtre a remplacer bientot\n- Avertissement systeme VMC (simu)");
+}
+
 void control_manager_set_temp_profile(uint8_t profile) {
     sim_temp_profile = profile;
     std::printf("[SIM] Temp profile -> %u\n", sim_temp_profile);
@@ -209,7 +224,14 @@ static void populate_demo_data() {
     lv_label_set_text(GUI_Label__screen__outsideTemp, "8.2°C");
     lv_label_set_text(GUI_Label__screen__insideHum, "46%");
     lv_label_set_text(GUI_Label__screen__outsideHum, "74%");
-    lv_label_set_text(GUI_Label__screen__filter, "120j");
+    char filter_buf[32];
+    int sim_filter_days = 120;
+    formatLocalizedFilterText(sim_filter_days, filter_buf, sizeof(filter_buf));
+    lv_label_set_text(GUI_Label__screen__filter, filter_buf);
+    lv_color_t fcol = (sim_filter_days <= 0) ? lv_color_hex(0xEF4444)
+                    : (sim_filter_days < 10) ? lv_color_hex(0xF97316)
+                                             : lv_color_hex(0xFFFFFF);
+    lv_obj_set_style_text_color(GUI_Label__screen__filter, fcol, LV_PART_MAIN);
     lv_obj_set_style_opa(GUI_Image__screen__wifi, LV_OPA_COVER, 0);
     lv_obj_set_style_image_recolor(GUI_Image__screen__timesync, lv_color_hex(0x4ADE80), LV_PART_MAIN);
     lv_obj_set_style_image_recolor(GUI_Image__screen__mqttstatus, lv_color_hex(0x4ADE80), LV_PART_MAIN);

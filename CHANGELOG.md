@@ -11,9 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **UI Controls & Screens**:
   - `AUTO` ventilation button on the main screen synced with `operating_mode`.
   - `MIN 2H` (`LOW 2H`) button setting fan speed 1 for 2 hours and restoring the previous mode (`AUTO` or manual speed) on expiry or cancellation.
+  - Away mode suitcase icon button (`24x24` scaled 2x, orange when active) opening a modal popup to configure away days (`1–30 d` or cancel) via CAN RMI (`0x84 15 01 0B`) and MQTT (`comfoair/commands/away_days`).
+  - Clickable warning triangle opening an `ALERTES VMC` modal listing active `ErrorDataManager` errors and filter warnings.
   - Second screen (`REGLAGES`): manual Night Time Mode override, brightness slider, POSIX timezone selector, bypass status indicator, and bypass commands (`AUTO`, `OUVRIR 1H`, `FERMER 1H`).
   - Third screen (`CAPTEURS`): grouped view for temperatures, humidity, fans/airflow, and energy/filter/bypass status.
-  - 24x24 status icons (clock for NTP sync, bee for MQTT connection) to the right of the WiFi icon, plus menu navigation button.
+  - 24x24 stacked status icons (clock for NTP sync, bee for MQTT connection) to the right of the WiFi icon, plus `>` menu navigation button.
+  - Localized filter display (`Filtre\nXX j`) with dynamic color thresholds (white >= 10d, orange < 10d, red <= 0d).
 - **French & Multilingual Dates**:
   - Full French UI translation (`MIN 2H`, `NORMAL/FROID/CHAUD`, `REGLAGES`, `CAPTEURS`).
   - Configurable `DATE_LANG` in `secrets.h` (`fr`, `en`, `nl`, `de`, `es`, `it`) via `src/time/date_i18n.h`.

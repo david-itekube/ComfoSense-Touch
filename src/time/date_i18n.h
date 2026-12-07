@@ -39,4 +39,28 @@ static inline void formatLocalizedDate(const struct tm* timeinfo, char* out, siz
     std::snprintf(out, out_sz, "%s %02d %s", selected->days[wday], timeinfo->tm_mday, selected->months[mon]);
 }
 
+static inline void formatLocalizedFilterText(int days, char* out, size_t out_sz) {
+    struct FilterLang {
+        const char* code;
+        const char* word;
+        const char* unit;
+    };
+    static const FilterLang langs[] = {
+        { "fr", "Filtre", "j" },
+        { "en", "Filter", "d" },
+        { "nl", "Filter", "d" },
+        { "de", "Filter", "T" },
+        { "es", "Filtro", "d" },
+        { "it", "Filtro", "g" }
+    };
+    const FilterLang* sel = &langs[0];
+    for (size_t i = 0; i < sizeof(langs) / sizeof(langs[0]); i++) {
+        if (std::strcmp(DATE_LANG, langs[i].code) == 0) {
+            sel = &langs[i];
+            break;
+        }
+    }
+    std::snprintf(out, out_sz, "%s\n%d %s", sel->word, days, sel->unit);
+}
+
 #endif // DATE_I18N_H

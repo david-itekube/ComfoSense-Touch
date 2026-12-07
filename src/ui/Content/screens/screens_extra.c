@@ -13,7 +13,7 @@ static lv_obj_t* create_nav_btn(lv_obj_t* parent, const char* txt, lv_coord_t x,
     lv_obj_set_align(lbl, LV_ALIGN_CENTER);
     lv_label_set_text(lbl, txt);
     lv_obj_set_style_text_color(lbl, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-    lv_obj_set_style_text_font(lbl, &defaultsmall_1, LV_PART_MAIN);
+    lv_obj_set_style_text_font(lbl, &largebold_1, LV_PART_MAIN);
     return btn;
 }
 
@@ -51,15 +51,18 @@ void GUI_initScreen__settings() {
     lv_obj_set_size(topbar, 465, 56);
     lv_obj_set_style_bg_color(topbar, lv_color_hex(0x002138), LV_PART_MAIN);
     lv_obj_set_style_border_width(topbar, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(topbar, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(topbar, 14, LV_PART_MAIN);
 
-    create_nav_btn(topbar, "< ACCUEIL", -165, 0, 104, GUI_event__Button__nav__to_main);
+    create_nav_btn(topbar, "< ACCUEIL", -157, 0, 136, GUI_event__Button__nav__to_main);
     lv_obj_t* title = lv_label_create(topbar);
     lv_obj_set_align(title, LV_ALIGN_CENTER);
+    lv_obj_set_pos(title, 0, 0);
     lv_label_set_text(title, "REGLAGES");
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_set_style_text_font(title, &largebold_1, LV_PART_MAIN);
-    create_nav_btn(topbar, "CAPTEURS >", 158, 0, 118, GUI_event__Button__nav__to_sensors);
+    create_nav_btn(topbar, "CAPTEURS >", 157, 0, 136, GUI_event__Button__nav__to_sensors);
 
     // Card 1: Display & Night Time Mode
     lv_obj_t* disp_card = create_card(GUI_Screen__settings, 0, -96, 465, 130, "ECRAN & MODE NUIT");
@@ -75,7 +78,7 @@ void GUI_initScreen__settings() {
     lv_obj_set_align(GUI_Label__settings__ntm_label, LV_ALIGN_CENTER);
     lv_label_set_text(GUI_Label__settings__ntm_label, "NUIT: AUTO");
     lv_obj_set_style_text_color(GUI_Label__settings__ntm_label, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-    lv_obj_set_style_text_font(GUI_Label__settings__ntm_label, &defaultsmall_1, LV_PART_MAIN);
+    lv_obj_set_style_text_font(GUI_Label__settings__ntm_label, &largebold_1, LV_PART_MAIN);
 
     lv_obj_t* br_lbl = lv_label_create(disp_card);
     lv_obj_set_align(br_lbl, LV_ALIGN_BOTTOM_LEFT);
@@ -135,15 +138,18 @@ void GUI_initScreen__sensors() {
     lv_obj_set_size(topbar, 465, 56);
     lv_obj_set_style_bg_color(topbar, lv_color_hex(0x002138), LV_PART_MAIN);
     lv_obj_set_style_border_width(topbar, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(topbar, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(topbar, 14, LV_PART_MAIN);
 
-    create_nav_btn(topbar, "< REGLAGES", -160, 0, 114, GUI_event__Button__nav__to_settings);
+    create_nav_btn(topbar, "< REGLAGES", -157, 0, 136, GUI_event__Button__nav__to_settings);
     lv_obj_t* title = lv_label_create(topbar);
     lv_obj_set_align(title, LV_ALIGN_CENTER);
+    lv_obj_set_pos(title, 0, 0);
     lv_label_set_text(title, "CAPTEURS");
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_style_text_color(title, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_set_style_text_font(title, &largebold_1, LV_PART_MAIN);
-    create_nav_btn(topbar, "ACCUEIL >", 164, 0, 104, GUI_event__Button__nav__to_main);
+    create_nav_btn(topbar, "ACCUEIL >", 157, 0, 136, GUI_event__Button__nav__to_main);
 
     lv_obj_t* c_temp = create_card(GUI_Screen__sensors, -118, -55, 226, 185, "TEMPERATURES");
     GUI_Label__sensors__temps = lv_label_create(c_temp);
@@ -152,6 +158,7 @@ void GUI_initScreen__sensors() {
     lv_label_set_text(GUI_Label__sensors__temps, "Extrait: --.- C\nExterieur: --.- C\nRejet: --.- C\nConsigne: --.- C\nRMOT: --.- C");
     lv_obj_set_style_text_color(GUI_Label__sensors__temps, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_set_style_text_font(GUI_Label__sensors__temps, &defaultsmall_1, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(GUI_Label__sensors__temps, 6, LV_PART_MAIN);
 
     lv_obj_t* c_hum = create_card(GUI_Screen__sensors, 118, -55, 226, 185, "HUMIDITE");
     GUI_Label__sensors__humidity = lv_label_create(c_hum);
@@ -160,6 +167,7 @@ void GUI_initScreen__sensors() {
     lv_label_set_text(GUI_Label__sensors__humidity, "Extrait: --%\nExterieur: --%\nRejet: --%\nSoufflage: --%");
     lv_obj_set_style_text_color(GUI_Label__sensors__humidity, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_set_style_text_font(GUI_Label__sensors__humidity, &defaultsmall_1, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(GUI_Label__sensors__humidity, 6, LV_PART_MAIN);
 
     lv_obj_t* c_fan = create_card(GUI_Screen__sensors, -118, 138, 226, 180, "VENTILATEURS");
     GUI_Label__sensors__fans = lv_label_create(c_fan);
@@ -168,6 +176,7 @@ void GUI_initScreen__sensors() {
     lv_label_set_text(GUI_Label__sensors__fans, "Deb Souf: -- m3/h\nDeb Ext: -- m3/h\nPWM Souf: --%\nPWM Ext: --%");
     lv_obj_set_style_text_color(GUI_Label__sensors__fans, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_set_style_text_font(GUI_Label__sensors__fans, &defaultsmall_1, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(GUI_Label__sensors__fans, 6, LV_PART_MAIN);
 
     lv_obj_t* c_eng = create_card(GUI_Screen__sensors, 118, 138, 226, 180, "ENERGIE & ETAT");
     GUI_Label__sensors__energy = lv_label_create(c_eng);
@@ -176,4 +185,5 @@ void GUI_initScreen__sensors() {
     lv_label_set_text(GUI_Label__sensors__energy, "Conso: -- W\nAnnee: -- kWh\nChauf evite: -- W\nBypass: --%\nFiltre: -- j");
     lv_obj_set_style_text_color(GUI_Label__sensors__energy, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
     lv_obj_set_style_text_font(GUI_Label__sensors__energy, &defaultsmall_1, LV_PART_MAIN);
+    lv_obj_set_style_text_line_space(GUI_Label__sensors__energy, 6, LV_PART_MAIN);
 }

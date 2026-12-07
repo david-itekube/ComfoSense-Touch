@@ -1,4 +1,6 @@
 #include "filter_data.h"
+#include "../secrets.h"
+#include "../time/date_i18n.h"
 #include "../ui/GUI.h"
 #include "../board_config.h"  // For hasDisplay()
 
@@ -90,17 +92,23 @@ void FilterDataManager::updateDisplay() {
     }
     
     char filter_text[32];
-    
-    // Format: "Filter Change\nin XX days"
-    snprintf(filter_text, sizeof(filter_text), "Changer filtre\ndans %d j", filter_days_remaining);
-    
+    formatLocalizedFilterText(filter_days_remaining, filter_text, sizeof(filter_text));
+
+    lv_color_t color = lv_color_hex(0xFFFFFF);
+    if (filter_days_remaining <= 0) {
+        color = lv_color_hex(0xEF4444); // Red when expired
+    } else if (filter_days_remaining < 10) {
+        color = lv_color_hex(0xF97316); // Orange when < 10 days
+    }
+
     Serial.printf("FilterDataManager: Updating display - %d days remaining %s\n",
                   filter_days_remaining,
                   has_data ? "(CAN)" : "(DUMMY)");
     
     // **Use Strategy 5 pattern:**
-    // 1. Set the text
+    // 1. Set the text and color
     lv_label_set_text(GUI_Label__screen__filter, filter_text);
+    lv_obj_set_style_text_color(GUI_Label__screen__filter, color, LV_PART_MAIN);
     
     // 2. Request display refresh (CRITICAL ORDER - before invalidate)
     GUI_request_display_refresh();

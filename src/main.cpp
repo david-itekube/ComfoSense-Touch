@@ -101,6 +101,10 @@ extern "C" {
     if (controlMgr) controlMgr->activateLow2h();
   }
 
+  void control_manager_set_away_days(uint16_t days) {
+    if (controlMgr) controlMgr->setAwayDays(days);
+  }
+
   void control_manager_set_bypass(uint8_t mode) {
     if (controlMgr) controlMgr->setBypassMode(mode);
   }
@@ -129,6 +133,37 @@ extern "C" {
 
   void time_manager_set_timezone(uint8_t tz_index) {
     if (timeMgr) timeMgr->setTimezone(tz_index);
+  }
+
+  void error_data_populate_alerts(char* buf, size_t len) {
+    if (!buf || len == 0) return;
+    buf[0] = '\0';
+    size_t pos = 0;
+    auto appendLine = [&](const char* msg) {
+      if (pos + 2 >= len) return;
+      int n = snprintf(buf + pos, len - pos, "%s- %s", pos > 0 ? "\n" : "", msg);
+      if (n > 0) pos += (size_t)n;
+    };
+
+    if (errorData) {
+      if (errorData->getErrorOverheating())     appendLine("Surchauffe detectee");
+      if (errorData->getErrorTempSensorPODA())  appendLine("Defaut sonde temp. air ext.");
+      if (errorData->getErrorPreheatLocation()) appendLine("Position prechauffage invalide");
+      if (errorData->getErrorExtPressureEHA())  appendLine("Pression extraction elevee");
+      if (errorData->getErrorExtPressureSUP())  appendLine("Pression soufflage elevee");
+      if (errorData->getErrorTempControlPODA()) appendLine("Defaut reg. temp. air ext.");
+      if (errorData->getErrorTempControlSUP())  appendLine("Defaut reg. temp. soufflage");
+      if (errorData->getAlarmFilter())          appendLine("Alarme remplacement filtre");
+      if (errorData->getWarningSystem())        appendLine("Avertissement systeme VMC");
+    }
+    if (filterData && filterData->getFilterDays() <= 30) {
+      char fmsg[40];
+      snprintf(fmsg, sizeof(fmsg), "Filtre a remplacer (%d j)", filterData->getFilterDays());
+      appendLine(fmsg);
+    }
+    if (pos == 0) {
+      snprintf(buf, len, "Aucune alerte active");
+    }
   }
   
   void control_manager_set_temp_profile(uint8_t profile) {
@@ -909,6 +944,10 @@ void setup() {
 
         mqtt->subscribeTo(MQTT_PREFIX "/bypass_activation_mode", [](char const * _1, uint8_t const * _2, int _3) {
           if (controlMgr) controlMgr->updateBypassModeFromCAN((const char*)_2);
+        });
+
+        mqtt->subscribeTo(MQTT_PREFIX "/away_indicator", [](char const * _1, uint8_t const * _2, int _3) {
+          if (controlMgr) controlMgr->updateAwayFromCAN(strcmp((const char*)_2, "true") == 0);
         });
 
         // Subscribe to error/alarm messages

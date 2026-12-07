@@ -142,6 +142,14 @@ namespace comfoair {
     #endif
   }
 
+  bool ComfoAir::sendAwayDays(uint16_t days) {
+    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+      return false;
+    #else
+      return comfoMessage.sendAwayDays(days);
+    #endif
+  }
+
   void ComfoAir::requestDeviceTime() {
     #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
       Serial.println("ComfoAir: requestDeviceTime() not supported in Remote Client Mode");
@@ -327,6 +335,14 @@ namespace comfoair {
               Serial.printf("MQTT: Invalid set_mode payload (len=%d)\n", _3);
               return false;
             }
+          });
+
+          mqtt->subscribeTo(MQTT_PREFIX "/commands/" "away_days", [this](char const * _1, uint8_t const * _2, int _3) {
+            (void)_1;
+            int days = (_3 > 0) ? atoi((const char*)_2) : 0;
+            if (days < 0) days = 0;
+            if (days > 365) days = 365;
+            return this->comfoMessage.sendAwayDays((uint16_t)days);
           });
              Serial.println("MQTT subscriptions complete");
 
@@ -571,6 +587,9 @@ namespace comfoair {
             }
             else if (strcmp(decoded_name, "bypass_activation_mode") == 0) {
               controlManager->updateBypassModeFromCAN(decoded_val);
+            }
+            else if (strcmp(decoded_name, "away_indicator") == 0) {
+              controlManager->updateAwayFromCAN(strcmp(decoded_val, "true") == 0);
             }
           }
           

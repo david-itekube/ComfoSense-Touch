@@ -36,6 +36,12 @@ lv_obj_t*  GUI_Button__screen__buttonauto;
 lv_obj_t*  GUI_Label__screen__labelauto;
 lv_obj_t*  GUI_Button__screen__buttonlow2h;
 lv_obj_t*  GUI_Label__screen__labellow2h;
+lv_obj_t*  GUI_Button__screen__buttonaway;
+lv_obj_t*  GUI_Image__screen__away_icon;
+lv_obj_t*  GUI_Panel__screen__away_modal;
+lv_obj_t*  GUI_Label__screen__away_days_val;
+lv_obj_t*  GUI_Panel__screen__alert_modal;
+lv_obj_t*  GUI_Label__screen__alert_text;
 
 lv_obj_t* GUI_Screen__settings;
 lv_obj_t*  GUI_Button__settings__ntm;

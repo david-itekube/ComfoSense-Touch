@@ -12,6 +12,8 @@ extern void control_manager_decrease_fan_speed();
 extern void control_manager_activate_boost();
 extern void control_manager_set_auto_mode();
 extern void control_manager_activate_low_2h();
+extern void control_manager_set_away_days(uint16_t days);
+extern void error_data_populate_alerts(char* buf, size_t len);
 extern void control_manager_set_bypass(uint8_t mode);
 extern uint8_t screen_manager_cycle_ntm_override();
 extern void screen_manager_set_brightness(uint8_t brightness);
@@ -108,6 +110,74 @@ void GUI_event__Button__screen__buttonlow2h__Clicked (lv_event_t* event) {
 
     printf(" [LOW 2H]\n");
     control_manager_activate_low_2h();
+    GUI_request_display_refresh();
+}
+
+static uint16_t away_days_draft = 7;
+
+static void update_away_modal_label(void) {
+    char buf[12];
+    snprintf(buf, sizeof(buf), "%u j", (unsigned)away_days_draft);
+    lv_label_set_text(GUI_Label__screen__away_days_val, buf);
+}
+
+void GUI_event__Button__screen__buttonaway__Clicked (lv_event_t* event) {
+    (void)event;
+    update_away_modal_label();
+    lv_obj_clear_flag(GUI_Panel__screen__away_modal, LV_OBJ_FLAG_HIDDEN);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__away__minus__Clicked (lv_event_t* event) {
+    (void)event;
+    if (away_days_draft > 1) {
+        away_days_draft--;
+        update_away_modal_label();
+        GUI_request_display_refresh();
+    }
+}
+
+void GUI_event__Button__away__plus__Clicked (lv_event_t* event) {
+    (void)event;
+    if (away_days_draft < 30) {
+        away_days_draft++;
+        update_away_modal_label();
+        GUI_request_display_refresh();
+    }
+}
+
+void GUI_event__Button__away__confirm__Clicked (lv_event_t* event) {
+    (void)event;
+    control_manager_set_away_days(away_days_draft);
+    lv_obj_add_flag(GUI_Panel__screen__away_modal, LV_OBJ_FLAG_HIDDEN);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__away__off__Clicked (lv_event_t* event) {
+    (void)event;
+    control_manager_set_away_days(0);
+    lv_obj_add_flag(GUI_Panel__screen__away_modal, LV_OBJ_FLAG_HIDDEN);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__away__close__Clicked (lv_event_t* event) {
+    (void)event;
+    lv_obj_add_flag(GUI_Panel__screen__away_modal, LV_OBJ_FLAG_HIDDEN);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Image__screen__warning__Clicked (lv_event_t* event) {
+    (void)event;
+    char buf[256];
+    error_data_populate_alerts(buf, sizeof(buf));
+    lv_label_set_text(GUI_Label__screen__alert_text, buf);
+    lv_obj_clear_flag(GUI_Panel__screen__alert_modal, LV_OBJ_FLAG_HIDDEN);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__alert__close__Clicked (lv_event_t* event) {
+    (void)event;
+    lv_obj_add_flag(GUI_Panel__screen__alert_modal, LV_OBJ_FLAG_HIDDEN);
     GUI_request_display_refresh();
 }
 

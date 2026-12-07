@@ -125,6 +125,15 @@ void test_send_command_auto_sends_two_frames(void) {
     TEST_ASSERT_FALSE(msg.sendCommand("unknown_cmd"));
 }
 
+void test_send_away_days(void) {
+    comfoair::ComfoMessage msg;
+    TEST_ASSERT_TRUE(msg.sendAwayDays(7));
+    TEST_ASSERT_EQUAL_UINT32(2, (uint32_t)CAN0.sent_frames.size()); // 13 bytes -> 2 multi-frames
+    CAN0.sent_frames.clear();
+    TEST_ASSERT_TRUE(msg.sendAwayDays(0));
+    TEST_ASSERT_EQUAL_UINT32(1, (uint32_t)CAN0.sent_frames.size()); // 4 bytes -> 1 single frame
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -135,5 +144,6 @@ int main(int argc, char** argv) {
     RUN_TEST(test_decode_modes_and_empty_rtr_ignored);
     RUN_TEST(test_decode_device_time);
     RUN_TEST(test_send_command_auto_sends_two_frames);
+    RUN_TEST(test_send_away_days);
     return UNITY_END();
 }

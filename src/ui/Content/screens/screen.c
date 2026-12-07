@@ -23,15 +23,18 @@ void GUI_initScreen__screen () {
 
       GUI_Label__screen__filter = lv_label_create( GUI_Panel__screen__panel );
       lv_obj_set_align( GUI_Label__screen__filter, LV_ALIGN_CENTER );
-      lv_obj_set_pos( GUI_Label__screen__filter, 151, 1 );
+      lv_obj_set_pos( GUI_Label__screen__filter, 128, 1 );
       lv_obj_set_size( GUI_Label__screen__filter, LV_SIZE_CONTENT, LV_SIZE_CONTENT );
+      lv_obj_set_style_text_align( GUI_Label__screen__filter, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN );
 
       GUI_Image__screen__image = lv_img_create( GUI_Panel__screen__panel );
       lv_obj_add_flag( GUI_Image__screen__image, LV_OBJ_FLAG_ADV_HITTEST );
+      lv_obj_add_flag( GUI_Image__screen__image, LV_OBJ_FLAG_CLICKABLE );
       lv_obj_remove_flag( GUI_Image__screen__image, LV_OBJ_FLAG_SCROLLABLE );
       lv_obj_set_align( GUI_Image__screen__image, LV_ALIGN_CENTER );
       lv_obj_set_pos( GUI_Image__screen__image, 62, -3 );
       lv_obj_set_size( GUI_Image__screen__image, LV_SIZE_CONTENT, LV_SIZE_CONTENT );
+      lv_obj_add_event_cb( GUI_Image__screen__image, GUI_event__Image__screen__warning__Clicked, LV_EVENT_CLICKED, NULL );
 
       GUI_Image__screen__wifi = lv_img_create( GUI_Panel__screen__panel );
       lv_obj_add_flag( GUI_Image__screen__wifi, LV_OBJ_FLAG_ADV_HITTEST );
@@ -63,16 +66,16 @@ void GUI_initScreen__screen () {
       // Menu button in top bar (opens Settings / Sensors screens)
       GUI_Button__screen__buttonmenu = lv_button_create( GUI_Panel__screen__panel );
       lv_obj_set_align( GUI_Button__screen__buttonmenu, LV_ALIGN_CENTER );
-      lv_obj_set_pos( GUI_Button__screen__buttonmenu, 200, 1 );
-      lv_obj_set_size( GUI_Button__screen__buttonmenu, 48, 30 );
-      lv_obj_set_style_radius( GUI_Button__screen__buttonmenu, 10, LV_PART_MAIN );
+      lv_obj_set_pos( GUI_Button__screen__buttonmenu, 205, 0 );
+      lv_obj_set_size( GUI_Button__screen__buttonmenu, 38, 34 );
+      lv_obj_set_style_radius( GUI_Button__screen__buttonmenu, 12, LV_PART_MAIN );
       lv_obj_set_style_bg_color( GUI_Button__screen__buttonmenu, lv_color_hex(0x00AEEF), LV_PART_MAIN );
       lv_obj_add_event_cb( GUI_Button__screen__buttonmenu, GUI_event__Button__screen__buttonmenu__Clicked, LV_EVENT_CLICKED, NULL );
        GUI_Label__screen__labelmenu = lv_label_create( GUI_Button__screen__buttonmenu );
        lv_obj_set_align( GUI_Label__screen__labelmenu, LV_ALIGN_CENTER );
-       lv_label_set_text( GUI_Label__screen__labelmenu, "..." );
+       lv_label_set_text( GUI_Label__screen__labelmenu, ">" );
        lv_obj_set_style_text_color( GUI_Label__screen__labelmenu, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
-       lv_obj_set_style_text_font( GUI_Label__screen__labelmenu, &defaultsmall_1, LV_PART_MAIN );
+       lv_obj_set_style_text_font( GUI_Label__screen__labelmenu, &largebold_1, LV_PART_MAIN );
 
      GUI_Panel__screen__panel_1 = lv_obj_create( GUI_Screen__screen );
      lv_obj_remove_flag( GUI_Panel__screen__panel_1, LV_OBJ_FLAG_SCROLLABLE );
@@ -226,6 +229,157 @@ void GUI_initScreen__screen () {
       lv_obj_set_style_text_color( GUI_Label__screen__labellow2h, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
       lv_obj_set_style_text_font( GUI_Label__screen__labellow2h, &largebold_1, LV_PART_MAIN );
 
+     GUI_Button__screen__buttonaway = lv_button_create( GUI_Screen__screen );
+     lv_obj_set_align( GUI_Button__screen__buttonaway, LV_ALIGN_CENTER );
+     lv_obj_set_pos( GUI_Button__screen__buttonaway, 182, 80 );
+     lv_obj_set_size( GUI_Button__screen__buttonaway, 56, 56 );
+     lv_obj_set_style_bg_opa( GUI_Button__screen__buttonaway, LV_OPA_TRANSP, LV_PART_MAIN );
+     lv_obj_set_style_border_width( GUI_Button__screen__buttonaway, 0, LV_PART_MAIN );
+     lv_obj_set_style_shadow_width( GUI_Button__screen__buttonaway, 0, LV_PART_MAIN );
+     lv_obj_add_event_cb( GUI_Button__screen__buttonaway, GUI_event__Button__screen__buttonaway__Clicked, LV_EVENT_CLICKED, NULL );
+
+      GUI_Image__screen__away_icon = lv_img_create( GUI_Button__screen__buttonaway );
+      lv_img_set_src( GUI_Image__screen__away_icon, &icon_suitcase_24 );
+      lv_obj_set_align( GUI_Image__screen__away_icon, LV_ALIGN_CENTER );
+      lv_image_set_scale( GUI_Image__screen__away_icon, 512 );
+      lv_obj_set_style_image_recolor( GUI_Image__screen__away_icon, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+      lv_obj_set_style_image_recolor_opa( GUI_Image__screen__away_icon, LV_OPA_COVER, LV_PART_MAIN );
+
+     // Modal popup for configuring Away days (hidden by default)
+     GUI_Panel__screen__away_modal = lv_obj_create( GUI_Screen__screen );
+     lv_obj_remove_flag( GUI_Panel__screen__away_modal, LV_OBJ_FLAG_SCROLLABLE );
+     lv_obj_set_size( GUI_Panel__screen__away_modal, 480, 480 );
+     lv_obj_set_align( GUI_Panel__screen__away_modal, LV_ALIGN_CENTER );
+     lv_obj_set_style_bg_color( GUI_Panel__screen__away_modal, lv_color_hex(0x000000), LV_PART_MAIN );
+     lv_obj_set_style_bg_opa( GUI_Panel__screen__away_modal, LV_OPA_70, LV_PART_MAIN );
+     lv_obj_set_style_border_width( GUI_Panel__screen__away_modal, 0, LV_PART_MAIN );
+     lv_obj_add_flag( GUI_Panel__screen__away_modal, LV_OBJ_FLAG_HIDDEN );
+
+      lv_obj_t* away_card = lv_obj_create( GUI_Panel__screen__away_modal );
+      lv_obj_remove_flag( away_card, LV_OBJ_FLAG_SCROLLABLE );
+      lv_obj_set_size( away_card, 350, 230 );
+      lv_obj_set_align( away_card, LV_ALIGN_CENTER );
+      lv_obj_set_style_bg_color( away_card, lv_color_hex(0x002138), LV_PART_MAIN );
+      lv_obj_set_style_border_color( away_card, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+      lv_obj_set_style_border_width( away_card, 2, LV_PART_MAIN );
+      lv_obj_set_style_radius( away_card, 16, LV_PART_MAIN );
+
+       lv_obj_t* away_title = lv_label_create( away_card );
+       lv_obj_set_align( away_title, LV_ALIGN_TOP_MID );
+       lv_label_set_text( away_title, "MODE ABSENCE" );
+       lv_obj_set_style_text_color( away_title, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+       lv_obj_set_style_text_font( away_title, &largebold_1, LV_PART_MAIN );
+
+       lv_obj_t* btn_minus = lv_button_create( away_card );
+       lv_obj_set_align( btn_minus, LV_ALIGN_CENTER );
+       lv_obj_set_pos( btn_minus, -95, -5 );
+       lv_obj_set_size( btn_minus, 64, 48 );
+       lv_obj_set_style_radius( btn_minus, 12, LV_PART_MAIN );
+       lv_obj_set_style_bg_color( btn_minus, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+       lv_obj_add_event_cb( btn_minus, GUI_event__Button__away__minus__Clicked, LV_EVENT_CLICKED, NULL );
+       lv_obj_t* lbl_m = lv_label_create( btn_minus );
+       lv_obj_set_align( lbl_m, LV_ALIGN_CENTER );
+       lv_label_set_text( lbl_m, "-" );
+       lv_obj_set_style_text_font( lbl_m, &largebold_1, LV_PART_MAIN );
+
+       GUI_Label__screen__away_days_val = lv_label_create( away_card );
+       lv_obj_set_align( GUI_Label__screen__away_days_val, LV_ALIGN_CENTER );
+       lv_obj_set_pos( GUI_Label__screen__away_days_val, 0, -5 );
+       lv_label_set_text( GUI_Label__screen__away_days_val, "7 j" );
+       lv_obj_set_style_text_color( GUI_Label__screen__away_days_val, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+       lv_obj_set_style_text_font( GUI_Label__screen__away_days_val, &largebold_1, LV_PART_MAIN );
+
+       lv_obj_t* btn_plus = lv_button_create( away_card );
+       lv_obj_set_align( btn_plus, LV_ALIGN_CENTER );
+       lv_obj_set_pos( btn_plus, 95, -5 );
+       lv_obj_set_size( btn_plus, 64, 48 );
+       lv_obj_set_style_radius( btn_plus, 12, LV_PART_MAIN );
+       lv_obj_set_style_bg_color( btn_plus, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+       lv_obj_add_event_cb( btn_plus, GUI_event__Button__away__plus__Clicked, LV_EVENT_CLICKED, NULL );
+       lv_obj_t* lbl_p = lv_label_create( btn_plus );
+       lv_obj_set_align( lbl_p, LV_ALIGN_CENTER );
+       lv_label_set_text( lbl_p, "+" );
+       lv_obj_set_style_text_font( lbl_p, &largebold_1, LV_PART_MAIN );
+
+       lv_obj_t* btn_close = lv_button_create( away_card );
+       lv_obj_set_align( btn_close, LV_ALIGN_BOTTOM_LEFT );
+       lv_obj_set_size( btn_close, 96, 40 );
+       lv_obj_set_style_radius( btn_close, 12, LV_PART_MAIN );
+       lv_obj_set_style_bg_color( btn_close, lv_color_hex(0x334155), LV_PART_MAIN );
+       lv_obj_add_event_cb( btn_close, GUI_event__Button__away__close__Clicked, LV_EVENT_CLICKED, NULL );
+       lv_obj_t* lbl_c = lv_label_create( btn_close );
+       lv_obj_set_align( lbl_c, LV_ALIGN_CENTER );
+       lv_label_set_text( lbl_c, "FERMER" );
+       lv_obj_set_style_text_font( lbl_c, &defaultsmall_1, LV_PART_MAIN );
+
+       lv_obj_t* btn_off = lv_button_create( away_card );
+       lv_obj_set_align( btn_off, LV_ALIGN_BOTTOM_MID );
+       lv_obj_set_size( btn_off, 96, 40 );
+       lv_obj_set_style_radius( btn_off, 12, LV_PART_MAIN );
+       lv_obj_set_style_bg_color( btn_off, lv_color_hex(0xEF4444), LV_PART_MAIN );
+       lv_obj_add_event_cb( btn_off, GUI_event__Button__away__off__Clicked, LV_EVENT_CLICKED, NULL );
+       lv_obj_t* lbl_o = lv_label_create( btn_off );
+       lv_obj_set_align( lbl_o, LV_ALIGN_CENTER );
+       lv_label_set_text( lbl_o, "ARRET" );
+       lv_obj_set_style_text_font( lbl_o, &defaultsmall_1, LV_PART_MAIN );
+
+       lv_obj_t* btn_ok = lv_button_create( away_card );
+       lv_obj_set_align( btn_ok, LV_ALIGN_BOTTOM_RIGHT );
+       lv_obj_set_size( btn_ok, 96, 40 );
+       lv_obj_set_style_radius( btn_ok, 12, LV_PART_MAIN );
+       lv_obj_set_style_bg_color( btn_ok, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+       lv_obj_add_event_cb( btn_ok, GUI_event__Button__away__confirm__Clicked, LV_EVENT_CLICKED, NULL );
+       lv_obj_t* lbl_ok = lv_label_create( btn_ok );
+       lv_obj_set_align( lbl_ok, LV_ALIGN_CENTER );
+       lv_label_set_text( lbl_ok, "VALIDER" );
+       lv_obj_set_style_text_font( lbl_ok, &defaultsmall_1, LV_PART_MAIN );
+
+     // Modal popup for Alert messages (hidden by default)
+     GUI_Panel__screen__alert_modal = lv_obj_create( GUI_Screen__screen );
+     lv_obj_remove_flag( GUI_Panel__screen__alert_modal, LV_OBJ_FLAG_SCROLLABLE );
+     lv_obj_set_size( GUI_Panel__screen__alert_modal, 480, 480 );
+     lv_obj_set_align( GUI_Panel__screen__alert_modal, LV_ALIGN_CENTER );
+     lv_obj_set_style_bg_color( GUI_Panel__screen__alert_modal, lv_color_hex(0x000000), LV_PART_MAIN );
+     lv_obj_set_style_bg_opa( GUI_Panel__screen__alert_modal, LV_OPA_70, LV_PART_MAIN );
+     lv_obj_set_style_border_width( GUI_Panel__screen__alert_modal, 0, LV_PART_MAIN );
+     lv_obj_add_flag( GUI_Panel__screen__alert_modal, LV_OBJ_FLAG_HIDDEN );
+
+      lv_obj_t* alert_card = lv_obj_create( GUI_Panel__screen__alert_modal );
+      lv_obj_remove_flag( alert_card, LV_OBJ_FLAG_SCROLLABLE );
+      lv_obj_set_size( alert_card, 380, 260 );
+      lv_obj_set_align( alert_card, LV_ALIGN_CENTER );
+      lv_obj_set_style_bg_color( alert_card, lv_color_hex(0x002138), LV_PART_MAIN );
+      lv_obj_set_style_border_color( alert_card, lv_color_hex(0xF59E0B), LV_PART_MAIN );
+      lv_obj_set_style_border_width( alert_card, 2, LV_PART_MAIN );
+      lv_obj_set_style_radius( alert_card, 16, LV_PART_MAIN );
+
+       lv_obj_t* alert_title = lv_label_create( alert_card );
+       lv_obj_set_align( alert_title, LV_ALIGN_TOP_MID );
+       lv_label_set_text( alert_title, "ALERTES VMC" );
+       lv_obj_set_style_text_color( alert_title, lv_color_hex(0xF59E0B), LV_PART_MAIN );
+       lv_obj_set_style_text_font( alert_title, &largebold_1, LV_PART_MAIN );
+
+       GUI_Label__screen__alert_text = lv_label_create( alert_card );
+       lv_obj_set_align( GUI_Label__screen__alert_text, LV_ALIGN_TOP_LEFT );
+       lv_obj_set_pos( GUI_Label__screen__alert_text, 0, 36 );
+       lv_obj_set_width( GUI_Label__screen__alert_text, 340 );
+       lv_label_set_long_mode( GUI_Label__screen__alert_text, LV_LABEL_LONG_WRAP );
+       lv_label_set_text( GUI_Label__screen__alert_text, "Aucune alerte active" );
+       lv_obj_set_style_text_color( GUI_Label__screen__alert_text, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+       lv_obj_set_style_text_font( GUI_Label__screen__alert_text, &defaultsmall_1, LV_PART_MAIN );
+       lv_obj_set_style_text_line_space( GUI_Label__screen__alert_text, 5, LV_PART_MAIN );
+
+       lv_obj_t* btn_alert_close = lv_button_create( alert_card );
+       lv_obj_set_align( btn_alert_close, LV_ALIGN_BOTTOM_MID );
+       lv_obj_set_size( btn_alert_close, 130, 40 );
+       lv_obj_set_style_radius( btn_alert_close, 12, LV_PART_MAIN );
+       lv_obj_set_style_bg_color( btn_alert_close, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+       lv_obj_add_event_cb( btn_alert_close, GUI_event__Button__alert__close__Clicked, LV_EVENT_CLICKED, NULL );
+       lv_obj_t* lbl_ac = lv_label_create( btn_alert_close );
+       lv_obj_set_align( lbl_ac, LV_ALIGN_CENTER );
+       lv_label_set_text( lbl_ac, "FERMER" );
+       lv_obj_set_style_text_font( lbl_ac, &largebold_1, LV_PART_MAIN );
+
 
     GUI_initScreenStyles__screen();
     GUI_initScreenTexts__screen();
@@ -235,7 +389,7 @@ void GUI_initScreen__screen () {
 void GUI_initScreenTexts__screen () {
       lv_label_set_text( GUI_Label__screen__time, "14:15" );
       lv_label_set_text( GUI_Label__screen__date, "2 Sept. 2025" );
-      lv_label_set_text( GUI_Label__screen__filter, "Changer filtre\ndans 45 j" );
+      lv_label_set_text( GUI_Label__screen__filter, "Filtre\n45 j" );
        lv_label_set_text( GUI_Label__screen__labelboost, "BOOST" );
      lv_label_set_text( GUI_Label__screen__insideTemp, "22°C" );
      lv_label_set_text( GUI_Label__screen__outsideTemp, "16°C" );

@@ -25,6 +25,7 @@ namespace comfoair {
       
       // Send CAN command
       bool sendCommand(const char* command);
+      bool sendAwayDays(uint16_t days);
       
       // Time synchronization methods
       void requestDeviceTime();

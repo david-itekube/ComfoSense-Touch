@@ -24,6 +24,7 @@ public:
     void activateBoost();  // Activate or extend boost by 20 minutes
     void setAutoMode();  // Switch ventilation back to auto mode
     void activateLow2h(); // Set fan speed 1 for 2h, then restore previous mode
+    void setAwayDays(uint16_t days); // 0 = cancel away mode, >0 = away for N days
     void setBypassMode(uint8_t mode); // 0=auto, 1=open 1h, 2=close 1h
     void setTempProfile(uint8_t profile); // 0=NORMAL, 1=HEATING, 2=COOLING
     
@@ -33,6 +34,7 @@ public:
     void updateOperatingModeFromCAN(bool is_auto);
     void updateBypassStateFromCAN(int pct);
     void updateBypassModeFromCAN(const char* mode);
+    void updateAwayFromCAN(bool active);
     
     // Getters
     uint8_t getCurrentFanSpeed() { return current_fan_speed; }
@@ -49,6 +51,8 @@ private:
     uint8_t speed_before_boost;    // Speed to return to after boost ends
     uint8_t current_temp_profile;  // 0=NORMAL, 1=HEATING, 2=COOLING
     bool auto_mode_active;
+    bool away_active;
+    uint16_t away_days;
     int bypass_pct;
     char bypass_mode[16];
     
