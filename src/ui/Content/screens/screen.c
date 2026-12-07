@@ -42,6 +42,38 @@ void GUI_initScreen__screen () {
       // Set default WiFi icon opacity to 50% (disconnected state)
       lv_obj_set_style_opa( GUI_Image__screen__wifi, LV_OPA_50, 0 );
 
+      // Time sync clock icon (top) to the right of WiFi icon
+      GUI_Image__screen__timesync = lv_img_create( GUI_Panel__screen__panel );
+      lv_img_set_src( GUI_Image__screen__timesync, &icon_clock_18 );
+      lv_obj_set_align( GUI_Image__screen__timesync, LV_ALIGN_CENTER );
+      lv_obj_set_pos( GUI_Image__screen__timesync, 12, -14 );
+      lv_obj_set_size( GUI_Image__screen__timesync, 24, 24 );
+      lv_obj_set_style_image_recolor( GUI_Image__screen__timesync, lv_color_hex(0x64748B), LV_PART_MAIN );
+      lv_obj_set_style_image_recolor_opa( GUI_Image__screen__timesync, LV_OPA_COVER, LV_PART_MAIN );
+
+      // MQTT bee icon (bottom) below clock icon
+      GUI_Image__screen__mqttstatus = lv_img_create( GUI_Panel__screen__panel );
+      lv_img_set_src( GUI_Image__screen__mqttstatus, &icon_bee_18 );
+      lv_obj_set_align( GUI_Image__screen__mqttstatus, LV_ALIGN_CENTER );
+      lv_obj_set_pos( GUI_Image__screen__mqttstatus, 12, 14 );
+      lv_obj_set_size( GUI_Image__screen__mqttstatus, 24, 24 );
+      lv_obj_set_style_image_recolor( GUI_Image__screen__mqttstatus, lv_color_hex(0x64748B), LV_PART_MAIN );
+      lv_obj_set_style_image_recolor_opa( GUI_Image__screen__mqttstatus, LV_OPA_COVER, LV_PART_MAIN );
+
+      // Menu button in top bar (opens Settings / Sensors screens)
+      GUI_Button__screen__buttonmenu = lv_button_create( GUI_Panel__screen__panel );
+      lv_obj_set_align( GUI_Button__screen__buttonmenu, LV_ALIGN_CENTER );
+      lv_obj_set_pos( GUI_Button__screen__buttonmenu, 200, 1 );
+      lv_obj_set_size( GUI_Button__screen__buttonmenu, 48, 30 );
+      lv_obj_set_style_radius( GUI_Button__screen__buttonmenu, 10, LV_PART_MAIN );
+      lv_obj_set_style_bg_color( GUI_Button__screen__buttonmenu, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+      lv_obj_add_event_cb( GUI_Button__screen__buttonmenu, GUI_event__Button__screen__buttonmenu__Clicked, LV_EVENT_CLICKED, NULL );
+       GUI_Label__screen__labelmenu = lv_label_create( GUI_Button__screen__buttonmenu );
+       lv_obj_set_align( GUI_Label__screen__labelmenu, LV_ALIGN_CENTER );
+       lv_label_set_text( GUI_Label__screen__labelmenu, "..." );
+       lv_obj_set_style_text_color( GUI_Label__screen__labelmenu, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+       lv_obj_set_style_text_font( GUI_Label__screen__labelmenu, &defaultsmall_1, LV_PART_MAIN );
+
      GUI_Panel__screen__panel_1 = lv_obj_create( GUI_Screen__screen );
      lv_obj_remove_flag( GUI_Panel__screen__panel_1, LV_OBJ_FLAG_SCROLLABLE );
      lv_obj_set_align( GUI_Panel__screen__panel_1, LV_ALIGN_BOTTOM_LEFT );
@@ -100,12 +132,6 @@ void GUI_initScreen__screen () {
      lv_obj_set_align( GUI_Label__screen__outsideHum, LV_ALIGN_CENTER );
      lv_obj_set_pos( GUI_Label__screen__outsideHum, -197, 33 );
      lv_obj_set_size( GUI_Label__screen__outsideHum, LV_SIZE_CONTENT, LV_SIZE_CONTENT );
-
-     GUI_Label__screen__auto = lv_label_create( GUI_Screen__screen );
-     lv_obj_set_align( GUI_Label__screen__auto, LV_ALIGN_CENTER );
-     lv_obj_set_pos( GUI_Label__screen__auto, -25, 77 );
-     lv_obj_set_size( GUI_Label__screen__auto, LV_SIZE_CONTENT, LV_SIZE_CONTENT );
-     lv_obj_add_flag( GUI_Label__screen__auto, LV_OBJ_FLAG_HIDDEN ); 
 
      GUI_Image__screen__fanspeed0 = lv_img_create( GUI_Screen__screen );
      lv_obj_add_flag( GUI_Image__screen__fanspeed0, LV_OBJ_FLAG_ADV_HITTEST );
@@ -209,16 +235,15 @@ void GUI_initScreen__screen () {
 void GUI_initScreenTexts__screen () {
       lv_label_set_text( GUI_Label__screen__time, "14:15" );
       lv_label_set_text( GUI_Label__screen__date, "2 Sept. 2025" );
-      lv_label_set_text( GUI_Label__screen__filter, "Filter Change\n in 45 days" );
+      lv_label_set_text( GUI_Label__screen__filter, "Changer filtre\ndans 45 j" );
        lv_label_set_text( GUI_Label__screen__labelboost, "BOOST" );
      lv_label_set_text( GUI_Label__screen__insideTemp, "22°C" );
      lv_label_set_text( GUI_Label__screen__outsideTemp, "16°C" );
      lv_label_set_text( GUI_Label__screen__insideHum, "45%" );
      lv_label_set_text( GUI_Label__screen__outsideHum, "85%" );
-     lv_label_set_text( GUI_Label__screen__auto, "Auto" );
      lv_label_set_text( GUI_Label__screen__labelauto, "AUTO" );
-     lv_label_set_text( GUI_Label__screen__labellow2h, "LOW 2H" );
-     lv_dropdown_set_options( GUI_Dropdown__screen__modedropdown, "NORMAL\nCOOLING\nHEATING" );
+     lv_label_set_text( GUI_Label__screen__labellow2h, "MIN 2H" );
+     lv_dropdown_set_options( GUI_Dropdown__screen__modedropdown, "NORMAL\nFROID\nCHAUD" );
 }
 
 
@@ -263,8 +288,6 @@ void GUI_initScreenStyles__screen () {
      lv_obj_add_style( GUI_Label__screen__insideHum, &GUI_Style__class_bAPqNI9bRId5Fl__, LV_PART_MAIN | LV_STATE_DEFAULT );
 
      lv_obj_add_style( GUI_Label__screen__outsideHum, &GUI_Style__class_UtNSkp6cFAlBRt__, LV_PART_MAIN | LV_STATE_DEFAULT );
-
-     lv_obj_add_style( GUI_Label__screen__auto, &GUI_Style__class_8RAAmaM7qkaMFY__, LV_PART_MAIN | LV_STATE_DEFAULT );
 
      lv_img_set_src( GUI_Image__screen__fanspeed0, &upload_fan0_4bd7cbea47ab4747a7ba1a8e654304d3_png );
 

@@ -30,7 +30,10 @@ extern lv_obj_t*  GUI_Label__screen__insideTemp;
 extern lv_obj_t*  GUI_Label__screen__outsideTemp;
 extern lv_obj_t*  GUI_Label__screen__insideHum;
 extern lv_obj_t*  GUI_Label__screen__outsideHum;
-extern lv_obj_t*  GUI_Label__screen__auto;
+extern lv_obj_t*  GUI_Image__screen__timesync;
+extern lv_obj_t*  GUI_Image__screen__mqttstatus;
+extern lv_obj_t*  GUI_Button__screen__buttonmenu;
+extern lv_obj_t*  GUI_Label__screen__labelmenu;
 extern lv_obj_t*  GUI_Image__screen__fanspeed0;
 extern lv_obj_t*  GUI_Image__screen__fanspeed1;
 extern lv_obj_t*  GUI_Image__screen__fanspeed2;
@@ -44,11 +47,28 @@ extern lv_obj_t*  GUI_Label__screen__labelauto;
 extern lv_obj_t*  GUI_Button__screen__buttonlow2h;
 extern lv_obj_t*  GUI_Label__screen__labellow2h;
 
+// Screen 2: Settings & Bypass
+extern lv_obj_t* GUI_Screen__settings;
+extern lv_obj_t*  GUI_Button__settings__ntm;
+extern lv_obj_t*   GUI_Label__settings__ntm_label;
+extern lv_obj_t*  GUI_Slider__settings__brightness;
+extern lv_obj_t*  GUI_Label__settings__brightness_val;
+extern lv_obj_t*  GUI_Dropdown__settings__timezone;
+extern lv_obj_t*  GUI_Label__settings__bypass_status;
+
+// Screen 3: Grouped Sensor Data
+extern lv_obj_t* GUI_Screen__sensors;
+extern lv_obj_t*  GUI_Label__sensors__temps;
+extern lv_obj_t*  GUI_Label__sensors__humidity;
+extern lv_obj_t*  GUI_Label__sensors__fans;
+extern lv_obj_t*  GUI_Label__sensors__energy;
 
 // Screen-specific function declarations
 void GUI_initScreen__screen ();
 void GUI_initScreenTexts__screen ();
 void GUI_initScreenStyles__screen ();
+void GUI_initScreen__settings ();
+void GUI_initScreen__sensors ();
 
 extern lv_style_t GUI_Style__class_IjzeXjGNl2hqzr__;
 extern lv_style_t GUI_Style__class_YGYDXpOgt1PZ82__;
@@ -119,6 +139,16 @@ void GUI_event__Button__screen__BSpeedPlus__Clicked (lv_event_t* event);
 void GUI_event__Button__screen__buttonspeedboost__Clicked (lv_event_t* event);
 void GUI_event__Button__screen__buttonauto__Clicked (lv_event_t* event);
 void GUI_event__Button__screen__buttonlow2h__Clicked (lv_event_t* event);
+void GUI_event__Button__screen__buttonmenu__Clicked (lv_event_t* event);
+void GUI_event__Button__nav__to_main (lv_event_t* event);
+void GUI_event__Button__nav__to_settings (lv_event_t* event);
+void GUI_event__Button__nav__to_sensors (lv_event_t* event);
+void GUI_event__Button__settings__ntm__Clicked (lv_event_t* event);
+void GUI_event__Slider__settings__brightness__Changed (lv_event_t* event);
+void GUI_event__Dropdown__settings__timezone__Changed (lv_event_t* event);
+void GUI_event__Button__settings__bypass_auto__Clicked (lv_event_t* event);
+void GUI_event__Button__settings__bypass_open__Clicked (lv_event_t* event);
+void GUI_event__Button__settings__bypass_close__Clicked (lv_event_t* event);
 void GUI_event__Dropdown__screen__modedropdown__Value_Changed (lv_event_t* event);
 void GUI_event__Dropdown__screen__modedropdown__Ready(lv_event_t* e);
 
@@ -145,3 +175,5 @@ LV_IMG_DECLARE( upload_fan2_4980bc102f3943d19cdcd71981ffdd64_png );
 LV_IMG_DECLARE( upload_fan1_5f7d42737550431ebd8adb45b281d499_png );
 LV_IMG_DECLARE( upload_fan3_84f063b5abbd4a2eb99f1df624dad654_png );
 LV_IMG_DECLARE( upload_fanboost_09b958c807d44065830a9fbfb5e59bb8_png );
+LV_IMG_DECLARE( icon_clock_18 );
+LV_IMG_DECLARE( icon_bee_18 );

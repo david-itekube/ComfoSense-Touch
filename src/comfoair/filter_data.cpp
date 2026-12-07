@@ -92,7 +92,7 @@ void FilterDataManager::updateDisplay() {
     char filter_text[32];
     
     // Format: "Filter Change\nin XX days"
-    snprintf(filter_text, sizeof(filter_text), "Filter Change\nin %d days", filter_days_remaining);
+    snprintf(filter_text, sizeof(filter_text), "Changer filtre\ndans %d j", filter_days_remaining);
     
     Serial.printf("FilterDataManager: Updating display - %d days remaining %s\n",
                   filter_days_remaining,

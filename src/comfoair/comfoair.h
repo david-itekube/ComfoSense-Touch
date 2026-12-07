@@ -36,6 +36,7 @@ namespace comfoair {
       void requestBypassStatus();      // PDOID 66  - Bypass activation mode
       void requestOperatingMode();     // PDOID 49  - Operating mode
       void requestTempProfile();       // PDOID 67  - Temperature profile
+      bool hasReceivedCAN() const { return can_ever_received; }
       
     private:
       CAN_FRAME canMessage;
@@ -57,6 +58,7 @@ namespace comfoair {
       // Non-blocking slow data request state machine
       uint8_t slow_data_step = 0;
       unsigned long last_slow_data_step_time = 0;
+      bool can_ever_received = false;
   };
 }
 

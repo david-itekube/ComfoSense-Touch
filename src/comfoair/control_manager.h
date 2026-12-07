@@ -24,12 +24,15 @@ public:
     void activateBoost();  // Activate or extend boost by 20 minutes
     void setAutoMode();  // Switch ventilation back to auto mode
     void activateLow2h(); // Set fan speed 1 for 2h, then restore previous mode
+    void setBypassMode(uint8_t mode); // 0=auto, 1=open 1h, 2=close 1h
     void setTempProfile(uint8_t profile); // 0=NORMAL, 1=HEATING, 2=COOLING
     
     // CAN feedback handlers (called when CAN messages received)
     void updateFanSpeedFromCAN(uint8_t speed);
     void updateTempProfileFromCAN(uint8_t profile);
     void updateOperatingModeFromCAN(bool is_auto);
+    void updateBypassStateFromCAN(int pct);
+    void updateBypassModeFromCAN(const char* mode);
     
     // Getters
     uint8_t getCurrentFanSpeed() { return current_fan_speed; }
@@ -46,6 +49,8 @@ private:
     uint8_t speed_before_boost;    // Speed to return to after boost ends
     uint8_t current_temp_profile;  // 0=NORMAL, 1=HEATING, 2=COOLING
     bool auto_mode_active;
+    int bypass_pct;
+    char bypass_mode[16];
     
     // Ã¢Å“â€¦ LOCAL BOOST TIMER (managed entirely by ESP32)
     bool boost_timer_active;           // Is boost timer running?

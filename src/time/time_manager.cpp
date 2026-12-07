@@ -2,6 +2,7 @@
 #include "../comfoair/comfoair.h"
 #include "../ui/GUI.h"
 #include "../secrets.h"
+#include "date_i18n.h"
 #include <WiFi.h>
 #include <time.h>
 #include <sys/time.h>
@@ -262,9 +263,26 @@ String TimeManager::getDateString() {
     localtime_r(&now, &timeinfo);
     
     char date_str[32];
-    strftime(date_str, sizeof(date_str), "%d %b. %Y", &timeinfo);
+    formatLocalizedDate(&timeinfo, date_str, sizeof(date_str));
     
     return String(date_str);
+}
+
+void TimeManager::setTimezone(uint8_t tz_index) {
+    static const char* tz_table[] = {
+        "UTC0",
+        "CET-1CEST,M3.5.0,M10.5.0/3",
+        "EET-2EEST,M3.5.0/3,M10.5.0/4",
+        "EST5EDT,M3.2.0,M11.1.0",
+        "PST8PDT,M3.2.0,M11.1.0"
+    };
+    if (tz_index >= 5) tz_index = 0;
+    setenv("TZ", tz_table[tz_index], 1);
+    tzset();
+    Serial.printf("TimeManager: Timezone set to %s\n", tz_table[tz_index]);
+    if (hasDisplay() && time_synced) {
+        updateDisplay();
+    }
 }
 
 void TimeManager::updateDisplay() {
@@ -280,6 +298,7 @@ void TimeManager::updateDisplay() {
     // 1. Set the text
     lv_label_set_text(GUI_Label__screen__time, timeStr.c_str());
     lv_label_set_text(GUI_Label__screen__date, dateStr.c_str());
+    lv_obj_set_style_image_recolor(GUI_Image__screen__timesync, lv_color_hex(0x4ADE80), LV_PART_MAIN);
     
     // 2. Request display refresh (this calls lv_refr_now())
     // ✅ OPTIMIZATION: Only refresh every second (not a problem for time display)
@@ -289,6 +308,7 @@ void TimeManager::updateDisplay() {
     // 3. Invalidate the objects
     lv_obj_invalidate(GUI_Label__screen__time);
     lv_obj_invalidate(GUI_Label__screen__date);
+    lv_obj_invalidate(GUI_Image__screen__timesync);
 }
 
 void TimeManager::loop() {

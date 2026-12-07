@@ -12,6 +12,7 @@ namespace comfoair {
       void subscribeTo(const char* topic, MQTT_CALLBACK_SIGNATURE);
       void setup();
       void loop();
+      bool isConnected();
       void writeToTopic(const char* topic, const char* payload, bool retained = false);
 
     private:

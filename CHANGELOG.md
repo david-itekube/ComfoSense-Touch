@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **UI Controls & Screens**:
+  - `AUTO` ventilation button on the main screen synced with `operating_mode`.
+  - `MIN 2H` (`LOW 2H`) button setting fan speed 1 for 2 hours and restoring the previous mode (`AUTO` or manual speed) on expiry or cancellation.
+  - Second screen (`REGLAGES`): manual Night Time Mode override, brightness slider, POSIX timezone selector, bypass status indicator, and bypass commands (`AUTO`, `OUVRIR 1H`, `FERMER 1H`).
+  - Third screen (`CAPTEURS`): grouped view for temperatures, humidity, fans/airflow, and energy/filter/bypass status.
+  - 24x24 status icons (clock for NTP sync, bee for MQTT connection) to the right of the WiFi icon, plus menu navigation button.
+- **French & Multilingual Dates**:
+  - Full French UI translation (`MIN 2H`, `NORMAL/FROID/CHAUD`, `REGLAGES`, `CAPTEURS`).
+  - Configurable `DATE_LANG` in `secrets.h` (`fr`, `en`, `nl`, `de`, `es`, `it`) via `src/time/date_i18n.h`.
+- **Auto CAN/MQTT Fallback**:
+  - Automatic fallback to MQTT state subscriptions if no CAN frame is detected within 10s of boot.
+- **Testing & Simulation**:
+  - Native PlatformIO unit test suite (`pio test -e native`) with mocks in `test/mocks/`.
+  - Native LVGL SDL2 UI simulator (`pio run -e sim_ui`) in `sim/main_sim.cpp`.
+
+### Changed
+- **OTA Web Server (`src/ota/ota.cpp`)**: added HTTP Basic Auth (`OTA_USER`/`OTA_PASS`), removed external jQuery CDN dependency, replaced `.html()` with `textContent` (XSS fix), streamed `/logs` to avoid heap fragmentation, and guarded `ESP.restart()` on failed flash updates.
+- **CAN Protocol (`src/comfoair/message.cpp`, `message.h`)**: factorized 6 RTR request methods into `requestRTR()`, removed global `CAN_FRAME message`, added frame length checks to `LAZYSWITCH`, and expanded `DecodedMessage::val` to 20 bytes (fixes `unlimited_manual` truncation).
+
+### Fixed
+- Thread-safety: deferred `WiFi::updateWiFiIcon()` LVGL updates from FreeRTOS WiFi event task to `WiFi::loop()`.
+- MQTT command validation on `ventilation_level` and `set_mode` payloads.
+- `REMOTE_CLIENT_MODE`: initialized display-dependent data managers when `hasDisplay()` is true.
+- V3 boot: continue without touch instead of hanging on GT911 init failure, and restart after 5s on PSRAM allocation failure.
+
 ## [1.5.2] - 2026-09-24
 
 ### Fixed

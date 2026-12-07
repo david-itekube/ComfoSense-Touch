@@ -411,6 +411,7 @@ namespace comfoair {
         if (first_message) {
           Serial.println("\nFIRST CAN FRAME RECEIVED! ");
           first_message = false;
+          can_ever_received = true;
         }
         
         printFrame2(&this->canMessage);
@@ -530,7 +531,7 @@ namespace comfoair {
               sensorManager->updateOutsideHumidity(atof(decoded_val));
             }
             else {
-              //Serial.printf("  âœ— NO MATCH: '%s' is not a sensor data message\n", decoded_name);
+              sensorManager->updateBulkMetric(decoded_name, decoded_val);
             }
           } else {
             // Serial.println("  sensorManager is NULL!"); // Note: sensorManager is NULL in bridge mode (headless) - this is expected
@@ -564,6 +565,12 @@ namespace comfoair {
             else if (strcmp(decoded_name, "operating_mode") == 0) {
               bool is_auto = (strcmp(decoded_val, "auto") == 0);
               controlManager->updateOperatingModeFromCAN(is_auto);
+            }
+            else if (strcmp(decoded_name, "bypass_state") == 0) {
+              controlManager->updateBypassStateFromCAN(atoi(decoded_val));
+            }
+            else if (strcmp(decoded_name, "bypass_activation_mode") == 0) {
+              controlManager->updateBypassModeFromCAN(decoded_val);
             }
           }
           

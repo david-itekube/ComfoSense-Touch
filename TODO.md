@@ -1,28 +1,8 @@
-# Next releases
+# Completed
 
-## Fixes/Cleanup
-
--Fix or remove "Auto" label
-
-
-## Future Features
-
-Investigate if the switch between modes can be automated upon detection of a CAN message
-
-Add second screen to manage : 
-
--Manual Night Time mode (override)
-
--Brightness
-
--Timezone
-
--Bypass commands
-
--Bypass indicator 
-
--Add Time sync indicator next to time
-
--Add MQTT indicator next to wifi icon
-
-Add a third screen to display all sensor data (grouped), in bulk
+- [x] Fix or remove "Auto" label
+- [x] Auto-fallback CAN -> MQTT state subscription after 10s without CAN frames
+- [x] Second screen (`SETTINGS`): Manual Night Time mode override, Brightness slider, Timezone dropdown, Bypass commands & indicator
+- [x] Time sync indicator (`NTP`) next to time
+- [x] MQTT indicator (`MQTT`) next to WiFi icon
+- [x] Third screen (`SENSORS`): all sensor data grouped in bulk

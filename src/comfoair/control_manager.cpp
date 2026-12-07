@@ -12,6 +12,7 @@ extern "C" {
     void GUI_update_boost_timer_display(int minutes_remaining);
     void GUI_update_auto_mode_display_from_cpp(bool is_auto);
     void GUI_update_low_2h_display_from_cpp(bool active, int minutes_remaining);
+    void GUI_update_bypass_display_from_cpp(int pct, const char* mode);
 }
 
 namespace comfoair {
@@ -23,6 +24,7 @@ ControlManager::ControlManager()
       speed_before_boost(2),
       current_temp_profile(255),
       auto_mode_active(false),
+      bypass_pct(-1),
       boost_timer_active(false),
       boost_end_time(0),
       last_timer_update(0),
@@ -52,6 +54,8 @@ void ControlManager::setup() {
     low_timer_active = false;
     low_end_time = 0;
     current_temp_profile = 255;
+    strncpy(bypass_mode, "auto", sizeof(bypass_mode));
+    bypass_mode[sizeof(bypass_mode) - 1] = '\0';
     
     #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
         Serial.println("ControlManager: Ready (Remote Client Mode - commands via MQTT)");
@@ -478,6 +482,42 @@ void ControlManager::updateOperatingModeFromCAN(bool is_auto) {
     }
 }
 
+void ControlManager::updateBypassStateFromCAN(int pct) {
+    last_can_feedback = millis();
+    demo_mode = false;
+    bypass_pct = pct;
+    GUI_update_bypass_display_from_cpp(bypass_pct, bypass_mode);
+}
+
+void ControlManager::updateBypassModeFromCAN(const char* mode) {
+    last_can_feedback = millis();
+    demo_mode = false;
+    strncpy(bypass_mode, mode, sizeof(bypass_mode) - 1);
+    bypass_mode[sizeof(bypass_mode) - 1] = '\0';
+    GUI_update_bypass_display_from_cpp(bypass_pct, bypass_mode);
+}
+
+void ControlManager::setBypassMode(uint8_t mode) {
+    const char* cmds[] = { "bypass_auto", "bypass_activate_1h", "bypass_deactivate_1h" };
+    const char* labels[] = { "auto", "ouvert 1h", "ferme 1h" };
+    if (mode > 2) return;
+    strncpy(bypass_mode, labels[mode], sizeof(bypass_mode) - 1);
+    bypass_mode[sizeof(bypass_mode) - 1] = '\0';
+    GUI_update_bypass_display_from_cpp(bypass_pct, bypass_mode);
+
+    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+        if (mqtt) {
+            char topic[50];
+            snprintf(topic, sizeof(topic), MQTT_PREFIX "/commands/%s", cmds[mode]);
+            mqtt->writeToTopic(topic, "");
+        }
+    #else
+        if (comfoair) {
+            comfoair->sendCommand(cmds[mode]);
+        }
+    #endif
+}
+
 // ============================================================================
 // COMMAND SENDERS
 // ============================================================================
@@ -655,10 +695,23 @@ void GUI_update_low_2h_display_from_cpp(bool active, int minutes_remaining) {
         snprintf(buf, sizeof(buf), "1 (%d')", minutes_remaining);
         lv_label_set_text(GUI_Label__screen__labellow2h, buf);
     } else {
-        lv_label_set_text(GUI_Label__screen__labellow2h, "LOW 2H");
+        lv_label_set_text(GUI_Label__screen__labellow2h, "MIN 2H");
     }
     GUI_request_display_refresh();
     lv_obj_invalidate(GUI_Button__screen__buttonlow2h);
+}
+
+void GUI_update_bypass_display_from_cpp(int pct, const char* mode) {
+    if (!hasDisplay()) return;
+    char buf[40];
+    if (pct >= 0) {
+        snprintf(buf, sizeof(buf), "Etat: %d%% (%s)", pct, mode ? mode : "auto");
+    } else {
+        snprintf(buf, sizeof(buf), "Etat: --%% (%s)", mode ? mode : "auto");
+    }
+    lv_label_set_text(GUI_Label__settings__bypass_status, buf);
+    GUI_request_display_refresh();
+    lv_obj_invalidate(GUI_Label__settings__bypass_status);
 }
 
 }  // extern "C"

@@ -6,6 +6,7 @@
 
 #include "lvgl.h"
 #include "ui/GUI.h"
+#include "time/date_i18n.h"
 
 static uint8_t sim_fan_speed = 2;
 static uint8_t sim_speed_before_boost = 2;
@@ -33,7 +34,7 @@ static void update_low2h_ui() {
         std::snprintf(buf, sizeof(buf), "1 (%d')", mins);
         lv_label_set_text(GUI_Label__screen__labellow2h, buf);
     } else {
-        lv_label_set_text(GUI_Label__screen__labellow2h, "LOW 2H");
+        lv_label_set_text(GUI_Label__screen__labellow2h, "MIN 2H");
     }
     lv_obj_invalidate(GUI_Button__screen__buttonlow2h);
 }
@@ -175,6 +176,28 @@ void control_manager_activate_low_2h() {
     update_low2h_ui();
 }
 
+void control_manager_set_bypass(uint8_t mode) {
+    const char* labels[] = { "Etat: 0% (auto)", "Etat: 100% (ouvert 1h)", "Etat: 0% (ferme 1h)" };
+    if (mode > 2) return;
+    std::printf("[SIM] Bypass -> %s\n", labels[mode]);
+    lv_label_set_text(GUI_Label__settings__bypass_status, labels[mode]);
+}
+
+uint8_t screen_manager_cycle_ntm_override() {
+    static uint8_t mode = 0;
+    mode = (mode + 1) % 3;
+    std::printf("[SIM] NTM override -> %u\n", mode);
+    return mode;
+}
+
+void screen_manager_set_brightness(uint8_t brightness) {
+    std::printf("[SIM] Brightness -> %u%%\n", brightness);
+}
+
+void time_manager_set_timezone(uint8_t tz_index) {
+    std::printf("[SIM] Timezone index -> %u\n", tz_index);
+}
+
 void control_manager_set_temp_profile(uint8_t profile) {
     sim_temp_profile = profile;
     std::printf("[SIM] Temp profile -> %u\n", sim_temp_profile);
@@ -186,8 +209,19 @@ static void populate_demo_data() {
     lv_label_set_text(GUI_Label__screen__outsideTemp, "8.2°C");
     lv_label_set_text(GUI_Label__screen__insideHum, "46%");
     lv_label_set_text(GUI_Label__screen__outsideHum, "74%");
-    lv_label_set_text(GUI_Label__screen__filter, "120d");
+    lv_label_set_text(GUI_Label__screen__filter, "120j");
     lv_obj_set_style_opa(GUI_Image__screen__wifi, LV_OPA_COVER, 0);
+    lv_obj_set_style_image_recolor(GUI_Image__screen__timesync, lv_color_hex(0x4ADE80), LV_PART_MAIN);
+    lv_obj_set_style_image_recolor(GUI_Image__screen__mqttstatus, lv_color_hex(0x4ADE80), LV_PART_MAIN);
+
+    lv_label_set_text(GUI_Label__sensors__temps,
+        "Extrait: 21.4 C\nExterieur: 8.2 C\nRejet: 10.1 C\nConsigne: 21.0 C\nRMOT: 11.5 C");
+    lv_label_set_text(GUI_Label__sensors__humidity,
+        "Extrait: 46%\nExterieur: 74%\nRejet: 82%\nSoufflage: 39%");
+    lv_label_set_text(GUI_Label__sensors__fans,
+        "Deb Souf: 185 m3/h\nDeb Ext: 185 m3/h\nPWM Souf: 42%\nPWM Ext: 40%");
+    lv_label_set_text(GUI_Label__sensors__energy,
+        "Conso: 38 W\nAnnee: 214 kWh\nChauf evite: 8.5 W\nBypass: 0%\nFiltre: 120 j");
     update_fan_ui();
 }
 
@@ -199,7 +233,7 @@ static void update_clock() {
     char time_buf[16];
     char date_buf[32];
     std::snprintf(time_buf, sizeof(time_buf), "%02d:%02d", lt->tm_hour, lt->tm_min);
-    std::strftime(date_buf, sizeof(date_buf), "%a %d %b", lt->tm_mday ? lt : lt);
+    formatLocalizedDate(lt, date_buf, sizeof(date_buf));
 
     lv_label_set_text(GUI_Label__screen__time, time_buf);
     lv_label_set_text(GUI_Label__screen__date, date_buf);

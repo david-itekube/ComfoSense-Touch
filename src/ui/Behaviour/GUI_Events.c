@@ -12,6 +12,10 @@ extern void control_manager_decrease_fan_speed();
 extern void control_manager_activate_boost();
 extern void control_manager_set_auto_mode();
 extern void control_manager_activate_low_2h();
+extern void control_manager_set_bypass(uint8_t mode);
+extern uint8_t screen_manager_cycle_ntm_override();
+extern void screen_manager_set_brightness(uint8_t brightness);
+extern void time_manager_set_timezone(uint8_t tz_index);
 extern void control_manager_set_temp_profile(uint8_t profile);
 
 static volatile bool refresh_requested = false;
@@ -105,6 +109,70 @@ void GUI_event__Button__screen__buttonlow2h__Clicked (lv_event_t* event) {
     printf(" [LOW 2H]\n");
     control_manager_activate_low_2h();
     GUI_request_display_refresh();
+}
+
+void GUI_event__Button__screen__buttonmenu__Clicked (lv_event_t* event) {
+    (void)event;
+    lv_screen_load(GUI_Screen__settings);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__nav__to_main (lv_event_t* event) {
+    (void)event;
+    lv_screen_load(GUI_Screen__screen);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__nav__to_settings (lv_event_t* event) {
+    (void)event;
+    lv_screen_load(GUI_Screen__settings);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__nav__to_sensors (lv_event_t* event) {
+    (void)event;
+    lv_screen_load(GUI_Screen__sensors);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__settings__ntm__Clicked (lv_event_t* event) {
+    (void)event;
+    uint8_t mode = screen_manager_cycle_ntm_override();
+    const char* labels[] = { "NUIT: AUTO", "NUIT: ON", "NUIT: OFF" };
+    if (mode > 2) mode = 0;
+    lv_label_set_text(GUI_Label__settings__ntm_label, labels[mode]);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Slider__settings__brightness__Changed (lv_event_t* event) {
+    lv_obj_t* slider = lv_event_get_target(event);
+    int32_t val = lv_slider_get_value(slider);
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%d%%", (int)val);
+    lv_label_set_text(GUI_Label__settings__brightness_val, buf);
+    screen_manager_set_brightness((uint8_t)val);
+}
+
+void GUI_event__Dropdown__settings__timezone__Changed (lv_event_t* event) {
+    lv_obj_t* dd = lv_event_get_target(event);
+    uint16_t sel = lv_dropdown_get_selected(dd);
+    time_manager_set_timezone((uint8_t)sel);
+    GUI_request_display_refresh();
+}
+
+void GUI_event__Button__settings__bypass_auto__Clicked (lv_event_t* event) {
+    (void)event;
+    control_manager_set_bypass(0);
+}
+
+void GUI_event__Button__settings__bypass_open__Clicked (lv_event_t* event) {
+    (void)event;
+    control_manager_set_bypass(1);
+}
+
+void GUI_event__Button__settings__bypass_close__Clicked (lv_event_t* event) {
+    (void)event;
+    control_manager_set_bypass(2);
 }
 
 //==============TEST=============

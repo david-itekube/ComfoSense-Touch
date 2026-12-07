@@ -15,6 +15,7 @@ public:
     void setup();
     void loop();
     void updateDisplay();
+    void setTimezone(uint8_t tz_index);
     void setComfoAir(ComfoAir* comfo_ptr);
     
     // Callback for when device time is received from CAN bus

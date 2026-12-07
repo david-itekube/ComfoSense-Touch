@@ -100,6 +100,36 @@ extern "C" {
   void control_manager_activate_low_2h() {
     if (controlMgr) controlMgr->activateLow2h();
   }
+
+  void control_manager_set_bypass(uint8_t mode) {
+    if (controlMgr) controlMgr->setBypassMode(mode);
+  }
+
+  uint8_t screen_manager_cycle_ntm_override() {
+    static uint8_t ntm_override_mode = 0; // 0=AUTO, 1=ON, 2=OFF
+    ntm_override_mode = (ntm_override_mode + 1) % 3;
+    if (screenMgr) {
+      if (ntm_override_mode == 0) {
+        screenMgr->setNightTimeModeEnabled(NTM_ENABLED);
+        screenMgr->setPermanentNightMode(NTM_PERMANENT);
+      } else if (ntm_override_mode == 1) {
+        screenMgr->setNightTimeModeEnabled(true);
+        screenMgr->setPermanentNightMode(true);
+      } else {
+        screenMgr->setNightTimeModeEnabled(false);
+        screenMgr->setPermanentNightMode(false);
+      }
+    }
+    return ntm_override_mode;
+  }
+
+  void screen_manager_set_brightness(uint8_t brightness) {
+    if (screenMgr) screenMgr->setBrightness(brightness);
+  }
+
+  void time_manager_set_timezone(uint8_t tz_index) {
+    if (timeMgr) timeMgr->setTimezone(tz_index);
+  }
   
   void control_manager_set_temp_profile(uint8_t profile) {
     if (controlMgr) controlMgr->setTempProfile(profile);
@@ -872,6 +902,15 @@ void setup() {
           }
         });
 
+        mqtt->subscribeTo(MQTT_PREFIX "/bypass_state", [](char const * _1, uint8_t const * _2, int _3) {
+          if (controlMgr) controlMgr->updateBypassStateFromCAN(atoi((char*)_2));
+          if (sensorData) sensorData->updateBulkMetric("bypass_state", (const char*)_2);
+        });
+
+        mqtt->subscribeTo(MQTT_PREFIX "/bypass_activation_mode", [](char const * _1, uint8_t const * _2, int _3) {
+          if (controlMgr) controlMgr->updateBypassModeFromCAN((const char*)_2);
+        });
+
         // Subscribe to error/alarm messages
         mqtt->subscribeTo(MQTT_PREFIX "/error_overheating", [](char const * _1, uint8_t const * _2, int _3) {
           if (errorData) {
@@ -990,6 +1029,29 @@ void loop() {
     // The old 10ms throttle let the 32-frame TWAI RX queue overflow during
     // LVGL redraws (10-50ms), dropping CAN frames from the MVHR.
     if (comfo) comfo->loop();
+
+    // Auto-detect CAN absence after 10s: subscribe to MQTT state fallback if connected
+    static bool auto_mqtt_fallback_done = false;
+    if (!auto_mqtt_fallback_done && millis() > 10000 && comfo && !comfo->hasReceivedCAN() &&
+        mqtt && mqtt->isConnected() && hasDisplay()) {
+      auto_mqtt_fallback_done = true;
+      Serial.println("Auto-mode: No CAN detected after 10s -> subscribing to MQTT state fallback");
+      mqtt->subscribeTo(MQTT_PREFIX "/extract_air_temp", [](char const*, uint8_t const* p, int) {
+        if (sensorData && (!comfo || !comfo->hasReceivedCAN())) sensorData->updateInsideTemp(atof((const char*)p));
+      });
+      mqtt->subscribeTo(MQTT_PREFIX "/outdoor_air_temp", [](char const*, uint8_t const* p, int) {
+        if (sensorData && (!comfo || !comfo->hasReceivedCAN())) sensorData->updateOutsideTemp(atof((const char*)p));
+      });
+      mqtt->subscribeTo(MQTT_PREFIX "/extract_air_humidity", [](char const*, uint8_t const* p, int) {
+        if (sensorData && (!comfo || !comfo->hasReceivedCAN())) sensorData->updateInsideHumidity(atof((const char*)p));
+      });
+      mqtt->subscribeTo(MQTT_PREFIX "/outdoor_air_humidity", [](char const*, uint8_t const* p, int) {
+        if (sensorData && (!comfo || !comfo->hasReceivedCAN())) sensorData->updateOutsideHumidity(atof((const char*)p));
+      });
+      mqtt->subscribeTo(MQTT_PREFIX "/fan_speed", [](char const*, uint8_t const* p, int) {
+        if (controlMgr && (!comfo || !comfo->hasReceivedCAN())) controlMgr->updateFanSpeedFromCAN(atoi((const char*)p));
+      });
+    }
   #endif
   
   // ✅ PRIORITY 5: Manager loops (these handle batched updates)

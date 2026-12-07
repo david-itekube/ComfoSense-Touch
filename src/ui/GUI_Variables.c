@@ -20,7 +20,10 @@ lv_obj_t*  GUI_Label__screen__insideTemp;
 lv_obj_t*  GUI_Label__screen__outsideTemp;
 lv_obj_t*  GUI_Label__screen__insideHum;
 lv_obj_t*  GUI_Label__screen__outsideHum;
-lv_obj_t*  GUI_Label__screen__auto;
+lv_obj_t*  GUI_Image__screen__timesync;
+lv_obj_t*  GUI_Image__screen__mqttstatus;
+lv_obj_t*  GUI_Button__screen__buttonmenu;
+lv_obj_t*  GUI_Label__screen__labelmenu;
 lv_obj_t*  GUI_Image__screen__fanspeed0;
 lv_obj_t*  GUI_Image__screen__fanspeed1;
 lv_obj_t*  GUI_Image__screen__fanspeed2;
@@ -33,6 +36,20 @@ lv_obj_t*  GUI_Button__screen__buttonauto;
 lv_obj_t*  GUI_Label__screen__labelauto;
 lv_obj_t*  GUI_Button__screen__buttonlow2h;
 lv_obj_t*  GUI_Label__screen__labellow2h;
+
+lv_obj_t* GUI_Screen__settings;
+lv_obj_t*  GUI_Button__settings__ntm;
+lv_obj_t*   GUI_Label__settings__ntm_label;
+lv_obj_t*  GUI_Slider__settings__brightness;
+lv_obj_t*  GUI_Label__settings__brightness_val;
+lv_obj_t*  GUI_Dropdown__settings__timezone;
+lv_obj_t*  GUI_Label__settings__bypass_status;
+
+lv_obj_t* GUI_Screen__sensors;
+lv_obj_t*  GUI_Label__sensors__temps;
+lv_obj_t*  GUI_Label__sensors__humidity;
+lv_obj_t*  GUI_Label__sensors__fans;
+lv_obj_t*  GUI_Label__sensors__energy;
 
 
 lv_style_t GUI_Style__class_IjzeXjGNl2hqzr__;

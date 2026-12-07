@@ -2,6 +2,8 @@
 #include <WiFi.h>
 #include <map>
 #include "../secrets.h"
+#include "../board_config.h"
+#include "../ui/GUI.h"
 #include "mqtt.h"
 
 namespace comfoair {
@@ -47,6 +49,21 @@ WiFiClient wifiClient;
   void MQTT::loop() {
     this->ensureConnected();
     client.loop();
+
+    static bool last_conn = false;
+    bool now_conn = client.connected();
+    if (now_conn != last_conn) {
+      last_conn = now_conn;
+      if (hasDisplay()) {
+        lv_obj_set_style_image_recolor(GUI_Image__screen__mqttstatus,
+            now_conn ? lv_color_hex(0x4ADE80) : lv_color_hex(0x64748B), LV_PART_MAIN);
+        lv_obj_invalidate(GUI_Image__screen__mqttstatus);
+      }
+    }
+  }
+
+  bool MQTT::isConnected() {
+    return this->client.connected();
   }
 
   void MQTT::writeToTopic(const char* topic, const char* payload, bool retained) {

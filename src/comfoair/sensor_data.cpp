@@ -16,6 +16,21 @@ SensorDataManager::SensorDataManager()
     current_data.outside_humidity = 50.0f;
     current_data.valid = false;
     current_data.last_update = 0;
+
+    strcpy(exhaust_temp, "--.-");
+    strcpy(target_temp, "--.-");
+    strcpy(rmot_temp, "--.-");
+    strcpy(exhaust_hum, "--");
+    strcpy(supply_hum, "--");
+    strcpy(sup_flow, "--");
+    strcpy(exh_flow, "--");
+    strcpy(sup_duty, "--");
+    strcpy(exh_duty, "--");
+    strcpy(power_w, "--");
+    strcpy(power_ytd, "--");
+    strcpy(ah_w, "--");
+    strcpy(bypass_pct, "--");
+    strcpy(filter_days, "--");
 }
 
 void SensorDataManager::setup() {
@@ -168,8 +183,53 @@ void SensorDataManager::updateDisplay() {
     lv_obj_invalidate(GUI_Label__screen__outsideTemp);
     lv_obj_invalidate(GUI_Label__screen__insideHum);
     lv_obj_invalidate(GUI_Label__screen__outsideHum);
+
+    char buf[128];
+    snprintf(buf, sizeof(buf), "Extrait: %.1f C\nExterieur: %.1f C\nRejet: %s C\nConsigne: %s C\nRMOT: %s C",
+             current_data.inside_temp, current_data.outside_temp, exhaust_temp, target_temp, rmot_temp);
+    lv_label_set_text(GUI_Label__sensors__temps, buf);
+
+    snprintf(buf, sizeof(buf), "Extrait: %.0f%%\nExterieur: %.0f%%\nRejet: %s%%\nSoufflage: %s%%",
+             current_data.inside_humidity, current_data.outside_humidity, exhaust_hum, supply_hum);
+    lv_label_set_text(GUI_Label__sensors__humidity, buf);
+
+    snprintf(buf, sizeof(buf), "Deb Souf: %s m3/h\nDeb Ext: %s m3/h\nPWM Souf: %s%%\nPWM Ext: %s%%",
+             sup_flow, exh_flow, sup_duty, exh_duty);
+    lv_label_set_text(GUI_Label__sensors__fans, buf);
+
+    snprintf(buf, sizeof(buf), "Conso: %s W\nAnnee: %s kWh\nChauf evite: %s W\nBypass: %s%%\nFiltre: %s j",
+             power_w, power_ytd, ah_w, bypass_pct, filter_days);
+    lv_label_set_text(GUI_Label__sensors__energy, buf);
     
     Serial.println("SensorDataManager: Display refresh requested (Strategy 5)");
+}
+
+void SensorDataManager::updateBulkMetric(const char* name, const char* val) {
+    struct MapEntry { const char* key; char* dst; size_t sz; };
+    MapEntry entries[] = {
+        { "exhaust_air_temp", exhaust_temp, sizeof(exhaust_temp) },
+        { "target_temp", target_temp, sizeof(target_temp) },
+        { "rmot", rmot_temp, sizeof(rmot_temp) },
+        { "exhaust_air_humidity", exhaust_hum, sizeof(exhaust_hum) },
+        { "supply_air_humidity", supply_hum, sizeof(supply_hum) },
+        { "supply_fan_flow", sup_flow, sizeof(sup_flow) },
+        { "exhaust_fan_flow", exh_flow, sizeof(exh_flow) },
+        { "supply_fan_duty", sup_duty, sizeof(sup_duty) },
+        { "exhaust_fan_duty", exh_duty, sizeof(exh_duty) },
+        { "power_consumption_current", power_w, sizeof(power_w) },
+        { "power_consumption_ytd", power_ytd, sizeof(power_ytd) },
+        { "ah_actual", ah_w, sizeof(ah_w) },
+        { "bypass_state", bypass_pct, sizeof(bypass_pct) },
+        { "remaining_days_filter_replacement", filter_days, sizeof(filter_days) }
+    };
+    for (auto& e : entries) {
+        if (strcmp(name, e.key) == 0) {
+            strncpy(e.dst, val, e.sz - 1);
+            e.dst[e.sz - 1] = '\0';
+            display_update_pending = true;
+            return;
+        }
+    }
 }
 
 } // namespace comfoair

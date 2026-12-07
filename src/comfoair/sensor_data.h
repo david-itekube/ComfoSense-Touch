@@ -27,6 +27,7 @@ public:
     void updateOutsideTemp(float temp);
     void updateInsideHumidity(float humidity);
     void updateOutsideHumidity(float humidity);
+    void updateBulkMetric(const char* name, const char* val);
     
     // Get current values
     SensorData getData();
@@ -55,6 +56,22 @@ private:
     
     // OPTIMIZED: Update display every 10 seconds for sensor data (low priority)
     static const unsigned long DISPLAY_UPDATE_INTERVAL = 10000; // 10 seconds
+
+    // Extra grouped metrics for Screen 3
+    char exhaust_temp[10];
+    char target_temp[10];
+    char rmot_temp[10];
+    char exhaust_hum[8];
+    char supply_hum[8];
+    char sup_flow[10];
+    char exh_flow[10];
+    char sup_duty[8];
+    char exh_duty[8];
+    char power_w[10];
+    char power_ytd[10];
+    char ah_w[10];
+    char bypass_pct[8];
+    char filter_days[8];
 };
 
 } // namespace comfoair
