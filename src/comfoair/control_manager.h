@@ -22,11 +22,14 @@ public:
     void increaseFanSpeed();
     void decreaseFanSpeed();
     void activateBoost();  // Activate or extend boost by 20 minutes
+    void setAutoMode();  // Switch ventilation back to auto mode
+    void activateLow2h(); // Set fan speed 1 for 2h, then restore previous mode
     void setTempProfile(uint8_t profile); // 0=NORMAL, 1=HEATING, 2=COOLING
     
     // CAN feedback handlers (called when CAN messages received)
     void updateFanSpeedFromCAN(uint8_t speed);
     void updateTempProfileFromCAN(uint8_t profile);
+    void updateOperatingModeFromCAN(bool is_auto);
     
     // Getters
     uint8_t getCurrentFanSpeed() { return current_fan_speed; }
@@ -42,6 +45,7 @@ private:
     uint8_t current_fan_speed;     // 0-3 (actual fan speed)
     uint8_t speed_before_boost;    // Speed to return to after boost ends
     uint8_t current_temp_profile;  // 0=NORMAL, 1=HEATING, 2=COOLING
+    bool auto_mode_active;
     
     // Ã¢Å“â€¦ LOCAL BOOST TIMER (managed entirely by ESP32)
     bool boost_timer_active;           // Is boost timer running?
@@ -49,6 +53,14 @@ private:
     unsigned long last_timer_update;   // Last time we updated the display
     static const unsigned long BOOST_DURATION_MS = 20 * 60 * 1000;  // 20 minutes in ms
     static const unsigned long TIMER_UPDATE_INTERVAL = 60000;       // Update display every 60 seconds (1 minute)
+
+    // 2-hour low speed (speed 1) timer with previous-mode restoration
+    bool low_timer_active;
+    bool was_auto_before_low;
+    uint8_t speed_before_low;
+    unsigned long low_end_time;
+    unsigned long last_low_timer_update;
+    static const unsigned long LOW_2H_DURATION_MS = 120UL * 60UL * 1000UL;
     
     // Demo mode flag (auto-detected based on CAN availability)
     bool demo_mode;
@@ -68,11 +80,15 @@ private:
     void processPendingCommands();
     void updateBoostTimer();  // Ã¢Å“â€¦ NEW: Check and update boost timer every loop
     void endBoost();          // Ã¢Å“â€¦ NEW: End boost and return to previous speed
+    void updateLowTimer();
+    void endLowTimer();
+    int getRemainingLowMinutes();
     void updateDisplay();     // Update fan speed display and timer
     
     // Send command (via CAN or MQTT depending on configuration)
     void sendFanSpeedCommand(uint8_t speed);
     void sendTempProfileCommand(uint8_t profile);
+    void sendAutoModeCommand();
     
     // Check if in demo mode
     bool isDemoMode();

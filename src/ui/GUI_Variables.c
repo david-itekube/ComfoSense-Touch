@@ -29,6 +29,10 @@ lv_obj_t*  GUI_Image__screen__fanspeedboost;
 lv_obj_t*  GUI_Dropdown__screen__modedropdown;
 lv_obj_t*  GUI_Button__screen__centerfan;
 lv_obj_t*  GUI_Label__screen__boosttimer;  // NEW: Boost timer label
+lv_obj_t*  GUI_Button__screen__buttonauto;
+lv_obj_t*  GUI_Label__screen__labelauto;
+lv_obj_t*  GUI_Button__screen__buttonlow2h;
+lv_obj_t*  GUI_Label__screen__labellow2h;
 
 
 lv_style_t GUI_Style__class_IjzeXjGNl2hqzr__;

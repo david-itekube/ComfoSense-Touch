@@ -39,6 +39,10 @@ extern lv_obj_t*  GUI_Image__screen__fanspeedboost;
 extern lv_obj_t*  GUI_Dropdown__screen__modedropdown;
 extern lv_obj_t*  GUI_Button__screen__centerfan;
 extern lv_obj_t*  GUI_Label__screen__boosttimer;  // NEW: Label for boost timer display
+extern lv_obj_t*  GUI_Button__screen__buttonauto;
+extern lv_obj_t*  GUI_Label__screen__labelauto;
+extern lv_obj_t*  GUI_Button__screen__buttonlow2h;
+extern lv_obj_t*  GUI_Label__screen__labellow2h;
 
 
 // Screen-specific function declarations
@@ -113,6 +117,8 @@ void GUI_initAnimations ();
 void GUI_event__Button__screen__BSpeedMinus__Clicked (lv_event_t* event);
 void GUI_event__Button__screen__BSpeedPlus__Clicked (lv_event_t* event);
 void GUI_event__Button__screen__buttonspeedboost__Clicked (lv_event_t* event);
+void GUI_event__Button__screen__buttonauto__Clicked (lv_event_t* event);
+void GUI_event__Button__screen__buttonlow2h__Clicked (lv_event_t* event);
 void GUI_event__Dropdown__screen__modedropdown__Value_Changed (lv_event_t* event);
 void GUI_event__Dropdown__screen__modedropdown__Ready(lv_event_t* e);
 

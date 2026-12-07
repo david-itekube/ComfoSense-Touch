@@ -20,6 +20,7 @@ namespace comfoair {
       unsigned long connection_lost_time;
       int reconnect_attempts;
       bool wifi_event_registered;
+      volatile bool wifi_icon_dirty;
       
       // Timing constants
       static const unsigned long STATUS_CHECK_INTERVAL = 10000;      // Check status every 10 seconds (less frequent now that we have events)

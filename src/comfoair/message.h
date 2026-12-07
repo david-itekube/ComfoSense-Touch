@@ -11,7 +11,7 @@
 namespace comfoair {
   struct DecodedMessage {
     char name[40];
-    char val[15];
+    char val[20];
   };
 
   class ComfoMessage {
@@ -40,6 +40,7 @@ namespace comfoair {
       uint8_t sequence;
       
       // Helper for date/time calculations
+      bool requestRTR(uint32_t canId, const char* label);
       uint32_t dateTimeToSeconds(uint16_t year, uint8_t month, uint8_t day,
                                  uint8_t hour, uint8_t minute, uint8_t second);
       bool isLeapYear(uint16_t year);

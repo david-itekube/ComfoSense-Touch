@@ -92,6 +92,14 @@ extern "C" {
   void control_manager_activate_boost() {
     if (controlMgr) controlMgr->activateBoost();
   }
+
+  void control_manager_set_auto_mode() {
+    if (controlMgr) controlMgr->setAutoMode();
+  }
+
+  void control_manager_activate_low_2h() {
+    if (controlMgr) controlMgr->activateLow2h();
+  }
   
   void control_manager_set_temp_profile(uint8_t profile) {
     if (controlMgr) controlMgr->setTempProfile(profile);
@@ -624,11 +632,11 @@ void setup() {
     if (isTouchLCDv3()) {
       touch.setPins(-1, 16);
       if (!touch.begin(Wire, GT911_SLAVE_ADDRESS_L, TOUCH_SDA, TOUCH_SCL)) {
-        Serial.println("❌ GT911 touch initialization failed (V3)!");
-        while (1) delay(1000);
+        Serial.println("⚠️  GT911 touch initialization failed (V3) — continuing without touch");
+      } else {
+        Serial.println("✅ GT911 touch controller initialized (V3)");
+        touch_initialized = true;
       }
-      Serial.println("✅ GT911 touch controller initialized (V3)");
-      touch_initialized = true;
     }
     Serial.println("✅ Touch init phase complete");
     
@@ -637,8 +645,9 @@ void setup() {
     lv_buf2 = (lv_color_t *)heap_caps_malloc(lv_buf_pixels * sizeof(lv_color_t), MALLOC_CAP_SPIRAM);
     
     if (!lv_buf1 || !lv_buf2) {
-      Serial.println("❌ Failed to allocate LVGL buffers in PSRAM!");
-      while (1) delay(1000);
+      Serial.println("❌ Failed to allocate LVGL buffers in PSRAM! Restarting in 5s...");
+      delay(5000);
+      ESP.restart();
     }
     Serial.println("✅ LVGL buffers allocated in PSRAM");
     
@@ -744,23 +753,14 @@ void setup() {
   // Note: In headless bridge mode, we still need sensorData for MQTT data storage,
   // but it must not call any LVGL display functions
   
-  #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
-    // Remote client mode: Needs sensorData/filterData for MQTT data, but no display
-    Serial.println("📊 Initializing data managers for MQTT (no display updates)");
-    // TODO: These managers need a hasDisplay() check in their code to skip LVGL calls
-    // For now, skip them to prevent crashes - data will come via MQTT directly
-    Serial.println("⚠️  Manager setup skipped - will receive data via MQTT subscriptions");
-  #else
-    // Normal mode: Full manager initialization with display updates
-    if (hasDisplay()) {
-      sensorData->setup();
-      filterData->setup();
-      errorData->setup();
-      Serial.println("✅ Display-dependent managers initialized");
-    } else {
-      Serial.println("⚠️  Display-dependent managers skipped (headless mode)");
-    }
-  #endif
+  if (hasDisplay()) {
+    sensorData->setup();
+    filterData->setup();
+    errorData->setup();
+    Serial.println("✅ Display-dependent managers initialized");
+  } else {
+    Serial.println("⚠️  Display-dependent managers skipped (headless mode)");
+  }
   
   // Control manager works in both modes (sends commands, doesn't update display directly)
   controlMgr->setup();
@@ -861,6 +861,14 @@ void setup() {
             else if (strcmp((char*)_2, "warm") == 0) profile = 2;
             controlMgr->updateTempProfileFromCAN(profile);
             Serial.printf("MQTT: Temp profile = %s (%d)\n", (char*)_2, profile);
+          }
+        });
+
+        mqtt->subscribeTo(MQTT_PREFIX "/operating_mode", [](char const * _1, uint8_t const * _2, int _3) {
+          if (controlMgr) {
+            bool is_auto = (strcmp((char*)_2, "auto") == 0);
+            controlMgr->updateOperatingModeFromCAN(is_auto);
+            Serial.printf("MQTT: Operating mode = %s\n", (char*)_2);
           }
         });
 

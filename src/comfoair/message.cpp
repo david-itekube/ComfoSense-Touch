@@ -3,8 +3,12 @@
 #include "CanAddress.h"
 #include "commands.h"
 
+#ifdef NATIVE_TEST
+#include <serial_logger.h>
+#else
 #include "../serial_logger.h"
 #define Serial LogSerial 
+#endif
 
 #define min(a,b) ((a) < (b) ? (a): (b))
 #define DEBUG true
@@ -19,7 +23,6 @@ void printFrame(CAN_FRAME *message)
     }
     Serial.println();*/
 }
-CAN_FRAME message;
 #ifdef DEBUG
 uint8_t hextob(char ch)
 {
@@ -31,7 +34,7 @@ uint8_t hextob(char ch)
 #endif
 namespace comfoair {
   void ComfoMessage::test(const char * test, const char * name, const char * expectedValue) {
-    #ifdef DEBUG
+    #if defined(DEBUG) && !defined(NATIVE_TEST)
     Serial.print("Testing: ");
     Serial.print(test);
     Serial.print(" - ");
@@ -39,17 +42,20 @@ namespace comfoair {
     Serial.print(" - ");
     Serial.println(expectedValue);
 
-    message.id = 0;    
+    CAN_FRAME frame{};
+    frame.extended = true;
+    frame.rtr = 0;
+    frame.id = 0;    
     for (uint8_t i=0; i< 8; i++) { 
-      message.id <<=4; 
-      message.id += hextob(test[i]); 
+      frame.id <<=4; 
+      frame.id += hextob(test[i]); 
     } 
-    message.length = hextob(test[8]); 
-    for (uint8_t i=0; i<message.length; i++) { 
-      message.data.uint8[i] = (hextob(test[i*2+9]) << 4) + hextob(test[i*2+10]); 
+    frame.length = hextob(test[8]); 
+    for (uint8_t i=0; i<frame.length; i++) { 
+      frame.data.uint8[i] = (hextob(test[i*2+9]) << 4) + hextob(test[i*2+10]); 
     } 
     DecodedMessage decodeddd;  
-    this->decode(&message, &decodeddd); 
+    this->decode(&frame, &decodeddd); 
     if (strcmp(decodeddd.name, name) != 0) {
       Serial.print("[ERR] Received Name: ");
       Serial.println(decodeddd.name);
@@ -62,9 +68,7 @@ namespace comfoair {
   }
   ComfoMessage::ComfoMessage() {
     this->sequence = 0;
-    message.extended = true;
-    message.rtr = 0;
-    #ifdef DEBUG 
+    #if defined(DEBUG) && !defined(NATIVE_TEST) 
     this->test("00040041107", "away_indicator", "true");
     this->test("00040041101", "away_indicator", "false");
     this->test("00104041102", "fan_speed", "2");
@@ -162,7 +166,7 @@ namespace comfoair {
         uint8_t *vals = &frame->data.uint8[0];
         uint32_t device_seconds = vals[0] | (vals[1] << 8) | (vals[2] << 16) | (vals[3] << 24);
         
-        snprintf(message->val, 15, "%u", device_seconds);
+        snprintf(message->val, sizeof(message->val), "%u", device_seconds);
         strncpy(message->name, "device_time", 39);
         message->name[39] = '\0';
         
@@ -177,16 +181,17 @@ namespace comfoair {
     #define uint16 (vals[0] + (vals[1]<<8))
     #define int16 (vals[1] < 0x80 ? (vals[0] + (vals[1] << 8)) : - ((vals[0] ^ 0xFF) + ((vals[1] ^ 0xFF) << 8) + 1))
     #define uint32 (uint16 + ((vals[2] + (vals[3]<<8))<<16))
-    #define LAZYSWITCH(id, key, format, transformation) case id: \
-                                                  snprintf(message->val, 15, format, transformation); \
+    #define LAZYSWITCH(id, min_len, key, format, transformation) case id: \
+                                                  if (frame->length < (min_len)) return false; \
+                                                  snprintf(message->val, sizeof(message->val), format, transformation); \
                                                   strncpy(message->name, key, 39); \
                                                   message->name[39] = '\0'; \
                                                   return true;
 
 // For documentation on PDOID's see: https://github.com/michaelarnauts/comfoconnect/blob/master/PROTOCOL-PDO.md
     switch (PDOID) {
-     LAZYSWITCH(1, "device_time", "%u", uint32)  // Device time in seconds since 2000-01-01
-      LAZYSWITCH(16, "away_indicator", "%s", vals[0] == 0x07 ? "true" : "false")
+     LAZYSWITCH(1, 4, "device_time", "%u", uint32)  // Device time in seconds since 2000-01-01
+      LAZYSWITCH(16, 1, "away_indicator", "%s", vals[0] == 0x07 ? "true" : "false")
       //LAZYSWITCH(49, "operating_mode", "%s", vals[0] == 1 ? "limited_manual": (vals[0] == 0xff ? "auto": "unlimited_manual"))  // 01 = limited_manual, FF = auto, 05 = unlimited_manual
       // PDOID 49: Operating Mode
       // Filter out empty RTR ACK frames (length=0)
@@ -202,12 +207,12 @@ namespace comfoair {
         } else {
           mode_str = "unlimited_manual";
         }
-        snprintf(message->val, 15, "%s", mode_str);
+        snprintf(message->val, sizeof(message->val), "%s", mode_str);
         strncpy(message->name, "operating_mode", 39);
         message->name[39] = '\0';
         return true;
       }
-      LAZYSWITCH(65, "fan_speed", "%d", vals[0])
+      LAZYSWITCH(65, 1, "fan_speed", "%d", vals[0])
       //LAZYSWITCH(66, "bypass_activation_mode", "%s", vals[0] == 0 ? "auto": (vals[0] == 1 ? "activated": "deactivated")) // 0 auto, 1 activated, 2 deactivated
       // PDOID 66: Bypass Activation Mode
       // Filter out empty RTR ACK frames (length=0)
@@ -223,27 +228,27 @@ namespace comfoair {
         } else {
           mode_str = "deactivated";
         }
-        snprintf(message->val, 15, "%s", mode_str);
+        snprintf(message->val, sizeof(message->val), "%s", mode_str);
         strncpy(message->name, "bypass_activation_mode", 39);
         message->name[39] = '\0';
         return true;
       }
-      LAZYSWITCH(67, "temp_profile", "%s", vals[0] == 0 ? "auto": (vals[0] == 1 ? "cold": "warm")) // 0 auto, 1 cold, 2 warm
-      LAZYSWITCH(81, "next_fan_change", "%d", uint32)
-      LAZYSWITCH(82, "next_bypass_change", "%d", uint32)
+      LAZYSWITCH(67, 1, "temp_profile", "%s", vals[0] == 0 ? "auto": (vals[0] == 1 ? "cold": "warm")) // 0 auto, 1 cold, 2 warm
+      LAZYSWITCH(81, 4, "next_fan_change", "%d", uint32)
+      LAZYSWITCH(82, 4, "next_bypass_change", "%d", uint32)
 
       // Fans
-      LAZYSWITCH(117, "exhaust_fan_duty", "%d", vals[0]) // %
-      LAZYSWITCH(118, "supply_fan_duty", "%d", vals[0]) // %
-      LAZYSWITCH(119, "exhaust_fan_flow", "%d", uint16) // m3/h
-      LAZYSWITCH(120, "supply_fan_flow", "%d", uint16) // m3/h
-      LAZYSWITCH(121, "exhaust_fan_speed", "%d", uint16) // rpm
-      LAZYSWITCH(122, "supply_fan_speed", "%d", uint16) // rpm
+      LAZYSWITCH(117, 1, "exhaust_fan_duty", "%d", vals[0]) // %
+      LAZYSWITCH(118, 1, "supply_fan_duty", "%d", vals[0]) // %
+      LAZYSWITCH(119, 2, "exhaust_fan_flow", "%d", uint16) // m3/h
+      LAZYSWITCH(120, 2, "supply_fan_flow", "%d", uint16) // m3/h
+      LAZYSWITCH(121, 2, "exhaust_fan_speed", "%d", uint16) // rpm
+      LAZYSWITCH(122, 2, "supply_fan_speed", "%d", uint16) // rpm
 
       // Power
-      LAZYSWITCH(128, "power_consumption_current", "%d", uint16) 
-      LAZYSWITCH(129, "power_consumption_ytd", "%d", uint16)  // kWh
-      LAZYSWITCH(130, "power_consumption_since_start", "%d", uint16)  // kWh
+      LAZYSWITCH(128, 2, "power_consumption_current", "%d", uint16) 
+      LAZYSWITCH(129, 2, "power_consumption_ytd", "%d", uint16)  // kWh
+      LAZYSWITCH(130, 2, "power_consumption_since_start", "%d", uint16)  // kWh
 
    
      // PDOID 192: Filter Days Remaining
@@ -261,13 +266,13 @@ namespace comfoair {
       
       
       // Avoided heating section
-      LAZYSWITCH(213, "ah_actual", "%.2f", uint16/ 100.0)  // watts
-      LAZYSWITCH(214, "ah_ytd", "%d", uint16)  // kWh
-      LAZYSWITCH(215, "ah_total", "%d", uint16)  // kWh
+      LAZYSWITCH(213, 2, "ah_actual", "%.2f", uint16/ 100.0)  // watts
+      LAZYSWITCH(214, 2, "ah_ytd", "%d", uint16)  // kWh
+      LAZYSWITCH(215, 2, "ah_total", "%d", uint16)  // kWh
       // AVoided cooling section
-      LAZYSWITCH(216, "ac_actual", "%.2f", uint16/ 100.0)  // watts
-      LAZYSWITCH(217, "ac_ytd", "%d", uint16)  // wh
-      LAZYSWITCH(218, "ac_total", "%d", uint16)  // wh   
+      LAZYSWITCH(216, 2, "ac_actual", "%.2f", uint16/ 100.0)  // watts
+      LAZYSWITCH(217, 2, "ac_ytd", "%d", uint16)  // wh
+      LAZYSWITCH(218, 2, "ac_total", "%d", uint16)  // wh   
       
       //LAZYSWITCH(227, "bypass_state", "%d", vals[0])  // %
       // PDOID 227: Bypass State (open percentage)
@@ -283,7 +288,7 @@ namespace comfoair {
       }
       
       // temps
-      LAZYSWITCH(209, "rmot", "%.1f", int16/ 10.0)  // C
+      LAZYSWITCH(209, 2, "rmot", "%.1f", int16/ 10.0)  // C
       //LAZYSWITCH(212, "target_temp", "%.1f", uint16/ 10.0)  // C
 
       
@@ -303,19 +308,19 @@ namespace comfoair {
       
 
 
-      LAZYSWITCH(220, "pre_heater_temp_before", "%.1f", int16/10.0) // C
-      LAZYSWITCH(221, "post_heater_temp_after", "%.1f", int16/10.0)  // C
-      LAZYSWITCH(274, "extract_air_temp", "%.1f", int16 /10.0)  // C
-      LAZYSWITCH(275, "exhaust_air_temp", "%.1f", int16 /10.0)  // C
-      LAZYSWITCH(276, "outdoor_air_temp", "%.1f", int16 /10.0)  // C
-      LAZYSWITCH(277, "pre_heater_temp_after", "%.1f", int16 /10.0)  // C
-      LAZYSWITCH(278, "post_heater_temp_before", "%.1f", int16 /10.0)  // C
+      LAZYSWITCH(220, 2, "pre_heater_temp_before", "%.1f", int16/10.0) // C
+      LAZYSWITCH(221, 2, "post_heater_temp_after", "%.1f", int16/10.0)  // C
+      LAZYSWITCH(274, 2, "extract_air_temp", "%.1f", int16 /10.0)  // C
+      LAZYSWITCH(275, 2, "exhaust_air_temp", "%.1f", int16 /10.0)  // C
+      LAZYSWITCH(276, 2, "outdoor_air_temp", "%.1f", int16 /10.0)  // C
+      LAZYSWITCH(277, 2, "pre_heater_temp_after", "%.1f", int16 /10.0)  // C
+      LAZYSWITCH(278, 2, "post_heater_temp_before", "%.1f", int16 /10.0)  // C
       // Humidity
-      LAZYSWITCH(290, "extract_air_humidity", "%d", vals[0])  // %
-      LAZYSWITCH(291, "exhaust_air_humidity", "%d", vals[0])  // %   
-      LAZYSWITCH(292, "outdoor_air_humidity", "%d", vals[0])  // %   
-      LAZYSWITCH(293, "pre_heater_humidity_after", "%d", vals[0]) // %
-      LAZYSWITCH(294, "supply_air_humidity", "%d", vals[0])  // %   
+      LAZYSWITCH(290, 1, "extract_air_humidity", "%d", vals[0])  // %
+      LAZYSWITCH(291, 1, "exhaust_air_humidity", "%d", vals[0])  // %   
+      LAZYSWITCH(292, 1, "outdoor_air_humidity", "%d", vals[0])  // %   
+      LAZYSWITCH(293, 1, "pre_heater_humidity_after", "%d", vals[0]) // %
+      LAZYSWITCH(294, 1, "supply_air_humidity", "%d", vals[0])  // %   
       
       // ==============================================================================
       // ERROR/ALARM MESSAGES
@@ -323,41 +328,41 @@ namespace comfoair {
       // ==============================================================================
       
       // Status indicators (may show problems)
-      LAZYSWITCH(37, "current_rmot", "%d", vals[0])  // Current RMOT (may indicate errors)
-      LAZYSWITCH(56, "frost_protection_unbalance", "%d", vals[0])  // Frost protection status
+      LAZYSWITCH(37, 1, "current_rmot", "%d", vals[0])  // Current RMOT (may indicate errors)
+      LAZYSWITCH(56, 1, "frost_protection_unbalance", "%d", vals[0])  // Frost protection status
       
       // CRITICAL ERRORS
-      LAZYSWITCH(321, "error_overheating", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(321, 1, "error_overheating", "%s", vals[0] ? "ACTIVE" : "clear")  
       // DANGER! OVERHEATING! Two or more sensors detecting incorrect temperature. Ventilation stopped.
       
       // TEMPERATURE SENSOR ERRORS
-      LAZYSWITCH(322, "error_temp_sensor_p_oda", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(322, 1, "error_temp_sensor_p_oda", "%s", vals[0] ? "ACTIVE" : "clear")  
       // Pre-conditioned outdoor air temperature sensor detecting incorrect temperature
       
       // PRE-HEATER ERRORS
-      LAZYSWITCH(323, "error_preheat_location", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(323, 1, "error_preheat_location", "%s", vals[0] ? "ACTIVE" : "clear")  
       // Pre-heater present but not in correct position (right/left)
       
       // PRESSURE ERRORS
-      LAZYSWITCH(324, "error_ext_pressure_eha", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(324, 1, "error_ext_pressure_eha", "%s", vals[0] ? "ACTIVE" : "clear")  
       // Exhaust air pressure too high. Check outlets, ducts, filters for pollution/obstructions. Check valve settings.
       
-      LAZYSWITCH(325, "error_ext_pressure_sup", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(325, 1, "error_ext_pressure_sup", "%s", vals[0] ? "ACTIVE" : "clear")  
       // Supply air pressure too high. Check outlets, ducts, filters for pollution/obstructions. Check valve settings.
       
       // TEMPERATURE CONTROL ERRORS
-      LAZYSWITCH(326, "error_tempcontrol_p_oda", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(326, 1, "error_tempcontrol_p_oda", "%s", vals[0] ? "ACTIVE" : "clear")  
       // Failed to reach required temperature too often for outdoor air after pre-heater
       
-      LAZYSWITCH(327, "error_tempcontrol_sup", "%s", vals[0] ? "ACTIVE" : "clear")  
+      LAZYSWITCH(327, 1, "error_tempcontrol_sup", "%s", vals[0] ? "ACTIVE" : "clear")  
       // Failed to reach required temperature too often for supply air. Modulating bypass may have malfunction.
       
       // MAINTENANCE ALARMS
-      LAZYSWITCH(328, "alarm_filter", "%s", vals[0] ? "REPLACE" : "ok")  
+      LAZYSWITCH(328, 1, "alarm_filter", "%s", vals[0] ? "REPLACE" : "ok")  
       // Filter replacement alarm
       
       // GENERAL WARNINGS
-      LAZYSWITCH(329, "warning_system", "%s", vals[0] ? "WARNING" : "ok")  
+      LAZYSWITCH(329, 1, "warning_system", "%s", vals[0] ? "WARNING" : "ok")  
       // General system warning
       
       // ==============================================================================
@@ -374,8 +379,9 @@ namespace comfoair {
   bool ComfoMessage::send(uint8_t length, uint8_t *buf) {
     this->sequence++;
     this->sequence = this->sequence & 0x3;
-    message.extended = true;
-    message.rtr = false;  // âœ… Safety: Ensure RTR is always cleared for regular commands
+    CAN_FRAME frame{};
+    frame.extended = true;
+    frame.rtr = false;
     if (length > 8) {
       CanAddress addr = CanAddress(0x11, 0x1, 0, 1, 0, 1, this->sequence);
       uint8_t dataGrams = length / 7;
@@ -384,256 +390,97 @@ namespace comfoair {
       }
 
       for (uint8_t i = 0; i < dataGrams; i++) {
-        memset(message.data.byte, 0, 8);
-        message.data.uint8[0] = i;
-        message.length = min((i*7)+7, length) - i*7 + 1;
-        message.id = addr.canID();
-        memcpy(& message.data.uint8[1], &buf[i * 7], message.length - 1);
-        CAN0.sendFrame(message);
-        printFrame(&message);
+        memset(frame.data.byte, 0, 8);
+        frame.data.uint8[0] = i;
+        frame.length = min((i*7)+7, length) - i*7 + 1;
+        frame.id = addr.canID();
+        memcpy(&frame.data.uint8[1], &buf[i * 7], frame.length - 1);
+        CAN0.sendFrame(frame);
+        printFrame(&frame);
       }
 
-
       // Send last packet
-      memset(message.data.uint8, 0, 8);
-      message.data.uint8[0] = dataGrams | 0x80;
-      message.length = length - dataGrams * 7 + 1;
-      memcpy(& message.data.uint8[1], &buf[dataGrams * 7], length - dataGrams * 7);
-      CAN0.sendFrame(message);
-      printFrame(&message);
+      memset(frame.data.uint8, 0, 8);
+      frame.data.uint8[0] = dataGrams | 0x80;
+      frame.length = length - dataGrams * 7 + 1;
+      frame.id = addr.canID();
+      memcpy(&frame.data.uint8[1], &buf[dataGrams * 7], length - dataGrams * 7);
+      CAN0.sendFrame(frame);
+      printFrame(&frame);
 
     } else {
       CanAddress addr = CanAddress(0x11, 0x1, 0, 0, 0, 1, this->sequence);
-      message.id = addr.canID();
-      message.length = length;
-      memcpy(message.data.uint8, buf, length);
-      CAN0.sendFrame(message);
-      printFrame(&message);
-
+      frame.id = addr.canID();
+      frame.length = length;
+      memcpy(frame.data.uint8, buf, length);
+      CAN0.sendFrame(frame);
+      printFrame(&frame);
     }
     return true;
   }
 
-  // Time synchronization methods
-  bool ComfoMessage::requestTime() {
-    Serial.println("ComfoMessage: Sending time request (RTR to 0x10080028)");
-    
-    // ====================================================================
-    // FIX: Use LOCAL message variable to avoid polluting global state
-    // ====================================================================
-    // The global 'message' variable is used by send() for regular commands
-    // Using it for RTR would leave message.rtr = true, breaking all
-    // subsequent commands. Use a local variable instead.
-    // ====================================================================
-    CAN_FRAME rtr_message;
-    rtr_message.id = 0x10080028;
-    rtr_message.extended = true;
-    rtr_message.rtr = true;  // Remote Transmission Request (no data)
-    rtr_message.length = 0;
-    memset(rtr_message.data.byte, 0, 8);  // Ensure clean data buffer
-    
-    // ====================================================================
-    // Send RTR frame ONCE (no loop, no delays)
-    // ====================================================================
-    // Previous code sent 3x with 100ms delays = 300ms blocking
-    // One RTR is sufficient, MVHR will respond if it's ready
-    // ====================================================================
-    bool success = CAN0.sendFrame(rtr_message);
-    
-    if (success) {
-      Serial.println("ComfoMessage:  Time request sent (1 RTR, non-blocking)");
-      Serial.println("ComfoMessage:    Response expected on 0x10040001 within 5s");
-    } else {
-      Serial.println("ComfoMessage:Time request failed (no CAN ACK)");
-    }
-    
-    // Global 'message' variable is untouched - regular commands will work!
-    
-    return success;
-  }
-
-  // ============================================================================
-  // âœ… NEW: Request Filter Days Remaining (PDOID 192)
-  // ============================================================================
-  bool ComfoMessage::requestFilterDays() {
-    Serial.println("ComfoMessage: Requesting filter days (RTR for PDOID 192)");
-    
-    // PDOID 192 = remaining_days_filter_replacement
-    // Calculate CAN ID from PDOID: (PDOID << 14) | other_bits
-    // For PDOID 192: (192 << 14) = 0x00300000
-    // Full CAN ID: 0x00300041 (observed from protocol docs)
-    
-    CAN_FRAME rtr_message;
-    rtr_message.id = 0x00300041;  // PDOID 192 in extended format
-    rtr_message.extended = true;
-    rtr_message.rtr = true;  // Remote Transmission Request (no data)
-    rtr_message.length = 0;
-    memset(rtr_message.data.byte, 0, 8);
-    
-    bool success = CAN0.sendFrame(rtr_message);
-    
-    if (success) {
-      Serial.println("ComfoMessage: Filter days request sent (RTR to 0x00300041)");
-      Serial.println("ComfoMessage:    Response expected within 5s");
-    } else {
-      Serial.println("ComfoMessage: Filter days request failed (no CAN ACK)");
-    }
-    
-    return success;
-  }
-
-  // ============================================================================
-  // ✅ NEW: Request Target Temperature (PDOID 212)
-  // ============================================================================
-  bool ComfoMessage::requestTargetTemp() {
-    Serial.println("ComfoMessage: Requesting target temp (RTR for PDOID 212)");
-    
-    // PDOID 212 = target_temp
-    // Calculate CAN ID from PDOID: (PDOID << 14) | 0x41
-    // For PDOID 212: (212 << 14) = 0x00350000
-    // Full CAN ID: 0x00350041
-    
-    CAN_FRAME rtr_message;
-    rtr_message.id = 0x00350041;  // PDOID 212 in extended format
-    rtr_message.extended = true;
-    rtr_message.rtr = true;  // Remote Transmission Request (no data)
-    rtr_message.length = 0;
-    memset(rtr_message.data.byte, 0, 8);
-    
-    bool success = CAN0.sendFrame(rtr_message);
-    
-    if (success) {
-      Serial.println("ComfoMessage: Target temp request sent (RTR to 0x00350041)");
-      Serial.println("ComfoMessage:    Response expected within 5s");
-    } else {
-      Serial.println("ComfoMessage: Target temp request failed (no CAN ACK)");
-    }
-    
-    return success;
-  }
-
-  // ============================================================================
-  // ✅ NEW: Request Bypass Status (PDOID 66)
-  // ============================================================================
-  bool ComfoMessage::requestBypassStatus() {
-    Serial.println("ComfoMessage: Requesting bypass status (RTR for PDOID 66)");
-    
-    // PDOID 66 = bypass_activation_mode
-    // Calculate CAN ID from PDOID: (PDOID << 14) | 0x41
-    // For PDOID 66: (66 << 14) = 0x00108000
-    // Full CAN ID: 0x00108041
-    
-    CAN_FRAME rtr_message;
-    rtr_message.id = 0x00108041;  // PDOID 66 in extended format
-    rtr_message.extended = true;
-    rtr_message.rtr = true;  // Remote Transmission Request (no data)
-    rtr_message.length = 0;
-    memset(rtr_message.data.byte, 0, 8);
-    
-    bool success = CAN0.sendFrame(rtr_message);
-    
-    if (success) {
-      Serial.println("ComfoMessage: Bypass status request sent (RTR to 0x00108041)");
-      Serial.println("ComfoMessage:    Response expected within 5s");
-    } else {
-      Serial.println("ComfoMessage: Bypass status request failed (no CAN ACK)");
-    }
-    
-    return success;
-  }
-
-  // ============================================================================
-  // ✅ NEW: Request Operating Mode (PDOID 49)
-  // ============================================================================
-  bool ComfoMessage::requestOperatingMode() {
-    Serial.println("ComfoMessage: Requesting operating mode (RTR for PDOID 49)");
-    
-    // PDOID 49 = operating_mode
-    // Calculate CAN ID from PDOID: (PDOID << 14) | 0x41
-    // For PDOID 49: (49 << 14) = 0x000C4000
-    // Full CAN ID: 0x000C4041
-    
-    CAN_FRAME rtr_message;
-    rtr_message.id = 0x000C4041;  // PDOID 49 in extended format
-    rtr_message.extended = true;
-    rtr_message.rtr = true;  // Remote Transmission Request (no data)
-    rtr_message.length = 0;
-    memset(rtr_message.data.byte, 0, 8);
-    
-    bool success = CAN0.sendFrame(rtr_message);
-    
-    if (success) {
-      Serial.println("ComfoMessage: Operating mode request sent (RTR to 0x000C4041)");
-      Serial.println("ComfoMessage:    Response expected within 5s");
-    } else {
-      Serial.println("ComfoMessage: Operating mode request failed (no CAN ACK)");
-    }
-
-    return success;
-  }
-
-  // ============================================================================
-  // Request Temp Profile (PDOID 67)
-  // ============================================================================
-  bool ComfoMessage::requestTempProfile() {
-    Serial.println("ComfoMessage: Requesting temp profile (RTR for PDOID 67)");
-
-    // PDOID 67 = temp_profile
-    // CAN ID: (67 << 14) | 0x41 = 0x0010C041
-
-    CAN_FRAME rtr_message;
-    rtr_message.id = 0x0010C041;
+  bool ComfoMessage::requestRTR(uint32_t canId, const char* label) {
+    Serial.printf("ComfoMessage: Requesting %s (RTR to 0x%08lX)\n", label, (unsigned long)canId);
+    CAN_FRAME rtr_message{};
+    rtr_message.id = canId;
     rtr_message.extended = true;
     rtr_message.rtr = true;
     rtr_message.length = 0;
-    memset(rtr_message.data.byte, 0, 8);
 
     bool success = CAN0.sendFrame(rtr_message);
-
-    if (success) {
-      Serial.println("ComfoMessage: Temp profile request sent (RTR to 0x0010C041)");
-    } else {
-      Serial.println("ComfoMessage: Temp profile request failed (no CAN ACK)");
+    if (!success) {
+      Serial.printf("ComfoMessage: %s request failed (no CAN ACK)\n", label);
     }
-
     return success;
   }
 
+  bool ComfoMessage::requestTime() {
+    return requestRTR(0x10080028, "device time");
+  }
+
+  bool ComfoMessage::requestFilterDays() {
+    return requestRTR(0x00300041, "filter days (PDOID 192)");
+  }
+
+  bool ComfoMessage::requestTargetTemp() {
+    return requestRTR(0x00350041, "target temp (PDOID 212)");
+  }
+
+  bool ComfoMessage::requestBypassStatus() {
+    return requestRTR(0x00108041, "bypass status (PDOID 66)");
+  }
+
+  bool ComfoMessage::requestOperatingMode() {
+    return requestRTR(0x000C4041, "operating mode (PDOID 49)");
+  }
+
+  bool ComfoMessage::requestTempProfile() {
+    return requestRTR(0x0010C041, "temp profile (PDOID 67)");
+  }
 
   bool ComfoMessage::setTime(uint32_t secondsSince2000) {
     Serial.printf("ComfoMessage: Setting device time to %u seconds since 2000-01-01\n", secondsSince2000);
-    
-    // ====================================================================
-    // CONFIRMED WORKING: CAN ID 0x10040001
-    // ====================================================================
-    // Tested on 2025-10-26: Both 0x10040001 and 0x10040028 work
-    // Using 0x10040001 (the same ID where time is read from)
-    // 
-    // Format: 4 bytes, little-endian, seconds since 2000-01-01
-    // NOTE: MVHR expects UTC time, not local time with timezone!
-    // ====================================================================
-    
-    message.id = 0x10040001;  // CONFIRMED WORKING
-    message.extended = true;
-    message.rtr = false;  // Not RTR - we're sending data
-    message.length = 4;
-    
-    // Pack time as little-endian 4 bytes
-    message.data.uint8[0] = (secondsSince2000) & 0xFF;
-    message.data.uint8[1] = (secondsSince2000 >> 8) & 0xFF;
-    message.data.uint8[2] = (secondsSince2000 >> 16) & 0xFF;
-    message.data.uint8[3] = (secondsSince2000 >> 24) & 0xFF;
-    
-    bool success = CAN0.sendFrame(message);
-    
+
+    CAN_FRAME frame{};
+    frame.id = 0x10040001;
+    frame.extended = true;
+    frame.rtr = false;
+    frame.length = 4;
+
+    frame.data.uint8[0] = (secondsSince2000) & 0xFF;
+    frame.data.uint8[1] = (secondsSince2000 >> 8) & 0xFF;
+    frame.data.uint8[2] = (secondsSince2000 >> 16) & 0xFF;
+    frame.data.uint8[3] = (secondsSince2000 >> 24) & 0xFF;
+
+    bool success = CAN0.sendFrame(frame);
     if (success) {
-      Serial.printf("ComfoMessage:  Time set command sent to 0x10040001: [%02X %02X %02X %02X]\n",
-                   message.data.uint8[0], message.data.uint8[1], 
-                   message.data.uint8[2], message.data.uint8[3]);
+      Serial.printf("ComfoMessage: Time set command sent to 0x10040001: [%02X %02X %02X %02X]\n",
+                   frame.data.uint8[0], frame.data.uint8[1],
+                   frame.data.uint8[2], frame.data.uint8[3]);
     } else {
       Serial.println("ComfoMessage: Failed to send time set command");
     }
-    
+
     return success;
   }
 

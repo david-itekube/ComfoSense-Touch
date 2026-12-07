@@ -10,6 +10,8 @@ extern "C" {
     void GUI_update_fan_speed_display_from_cpp(uint8_t speed, bool boost);
     void GUI_update_temp_profile_display_from_cpp(uint8_t profile);
     void GUI_update_boost_timer_display(int minutes_remaining);
+    void GUI_update_auto_mode_display_from_cpp(bool is_auto);
+    void GUI_update_low_2h_display_from_cpp(bool active, int minutes_remaining);
 }
 
 namespace comfoair {
@@ -20,9 +22,15 @@ ControlManager::ControlManager()
       current_fan_speed(2), 
       speed_before_boost(2),
       current_temp_profile(255),
+      auto_mode_active(false),
       boost_timer_active(false),
       boost_end_time(0),
       last_timer_update(0),
+      low_timer_active(false),
+      was_auto_before_low(false),
+      speed_before_low(2),
+      low_end_time(0),
+      last_low_timer_update(0),
       demo_mode(true),
       last_can_feedback(0),
       last_fan_speed_change(0),
@@ -41,6 +49,8 @@ void ControlManager::setup() {
     speed_before_boost = 2;
     boost_timer_active = false;
     boost_end_time = 0;
+    low_timer_active = false;
+    low_end_time = 0;
     current_temp_profile = 255;
     
     #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
@@ -74,6 +84,46 @@ int ControlManager::getRemainingBoostMinutes() {
     unsigned long remaining_ms = boost_end_time - now;
     int minutes = (remaining_ms + 59999) / 60000;  // Round up to next minute
     return minutes;
+}
+
+int ControlManager::getRemainingLowMinutes() {
+    if (!low_timer_active) return 0;
+    unsigned long now = millis();
+    if ((long)(now - low_end_time) >= 0) return 0;
+    unsigned long remaining_ms = low_end_time - now;
+    return (int)((remaining_ms + 59999) / 60000);
+}
+
+void ControlManager::updateLowTimer() {
+    if (!low_timer_active) return;
+    unsigned long now = millis();
+    if ((long)(now - low_end_time) >= 0) {
+        Serial.println("ControlManager: Low 2h timer expired");
+        endLowTimer();
+        return;
+    }
+    if (now - last_low_timer_update >= 60000) {
+        last_low_timer_update = now;
+        GUI_update_low_2h_display_from_cpp(true, getRemainingLowMinutes());
+    }
+}
+
+void ControlManager::endLowTimer() {
+    if (!low_timer_active) return;
+    low_timer_active = false;
+    low_end_time = 0;
+    GUI_update_low_2h_display_from_cpp(false, 0);
+
+    if (was_auto_before_low) {
+        Serial.println("ControlManager: Low 2h ended -> restoring AUTO mode");
+        setAutoMode();
+    } else {
+        Serial.printf("ControlManager: Low 2h ended -> restoring speed %d\n", speed_before_low);
+        current_fan_speed = speed_before_low;
+        speed_before_boost = speed_before_low;
+        updateDisplay();
+        sendFanSpeedCommand(current_fan_speed);
+    }
 }
 
 // ============================================================================
@@ -136,6 +186,11 @@ void ControlManager::updateDisplay() {
 // ============================================================================
 
 void ControlManager::increaseFanSpeed() {
+    if (low_timer_active) {
+        low_timer_active = false;
+        low_end_time = 0;
+        GUI_update_low_2h_display_from_cpp(false, 0);
+    }
     // Manual interaction cancels boost
     if (boost_timer_active) {
         Serial.println("ControlManager: Manual speed change - cancelling boost");
@@ -146,6 +201,8 @@ void ControlManager::increaseFanSpeed() {
     if (current_fan_speed < 3) {
         current_fan_speed++;
         speed_before_boost = current_fan_speed;  // Remember for future boost
+        auto_mode_active = false;
+        GUI_update_auto_mode_display_from_cpp(false);
         
         Serial.printf("ControlManager: Increase fan speed to %d\n", current_fan_speed);
         
@@ -166,6 +223,11 @@ void ControlManager::increaseFanSpeed() {
 }
 
 void ControlManager::decreaseFanSpeed() {
+    if (low_timer_active) {
+        low_timer_active = false;
+        low_end_time = 0;
+        GUI_update_low_2h_display_from_cpp(false, 0);
+    }
     // Manual interaction cancels boost
     if (boost_timer_active) {
         Serial.println("ControlManager: Manual speed change - cancelling boost");
@@ -176,6 +238,8 @@ void ControlManager::decreaseFanSpeed() {
     if (current_fan_speed > 0) {
         current_fan_speed--;
         speed_before_boost = current_fan_speed;  // Remember for future boost
+        auto_mode_active = false;
+        GUI_update_auto_mode_display_from_cpp(false);
         
         Serial.printf("ControlManager: Decrease fan speed to %d\n", current_fan_speed);
         
@@ -196,6 +260,11 @@ void ControlManager::decreaseFanSpeed() {
 }
 
 void ControlManager::activateBoost() {
+    if (low_timer_active) {
+        low_timer_active = false;
+        low_end_time = 0;
+        GUI_update_low_2h_display_from_cpp(false, 0);
+    }
     if (boost_timer_active) {
         // FEATURE 4: Pressing boost again extends by 20 minutes
         Serial.println("ControlManager: Extending boost by 20 minutes");
@@ -219,6 +288,8 @@ void ControlManager::activateBoost() {
         boost_timer_active = true;
         boost_end_time = millis() + BOOST_DURATION_MS;
         last_timer_update = millis();
+        auto_mode_active = false;
+        GUI_update_auto_mode_display_from_cpp(false);
         
         // Update display
         updateDisplay();
@@ -228,6 +299,56 @@ void ControlManager::activateBoost() {
         
         Serial.printf("ControlManager: Boost started - will return to speed %d after 20 minutes\n", speed_before_boost);
     }
+}
+
+void ControlManager::setAutoMode() {
+    if (low_timer_active) {
+        low_timer_active = false;
+        low_end_time = 0;
+        GUI_update_low_2h_display_from_cpp(false, 0);
+    }
+    if (boost_timer_active) {
+        boost_timer_active = false;
+        boost_end_time = 0;
+        GUI_update_boost_timer_display(0);
+        updateDisplay();
+    }
+    auto_mode_active = true;
+    Serial.println("ControlManager: Switching ventilation to AUTO mode");
+    GUI_update_auto_mode_display_from_cpp(true);
+    sendAutoModeCommand();
+}
+
+void ControlManager::activateLow2h() {
+    if (low_timer_active) {
+        Serial.println("ControlManager: Low 2h cancelled by user -> restoring previous mode");
+        endLowTimer();
+        return;
+    }
+
+    was_auto_before_low = auto_mode_active;
+    speed_before_low = boost_timer_active ? speed_before_boost : current_fan_speed;
+
+    if (boost_timer_active) {
+        boost_timer_active = false;
+        boost_end_time = 0;
+        GUI_update_boost_timer_display(0);
+    }
+
+    auto_mode_active = false;
+    GUI_update_auto_mode_display_from_cpp(false);
+
+    current_fan_speed = 1;
+    low_timer_active = true;
+    low_end_time = millis() + LOW_2H_DURATION_MS;
+    last_low_timer_update = millis();
+
+    Serial.printf("ControlManager: Low 2h started (was_auto=%d, prev_speed=%d)\n",
+                  was_auto_before_low ? 1 : 0, speed_before_low);
+
+    updateDisplay();
+    GUI_update_low_2h_display_from_cpp(true, 120);
+    sendFanSpeedCommand(1);
 }
 
 void ControlManager::setTempProfile(uint8_t profile) {
@@ -262,8 +383,9 @@ void ControlManager::setTempProfile(uint8_t profile) {
 // ============================================================================
 
 void ControlManager::loop() {
-    // Update boost timer every loop iteration
+    // Update boost & low 2h timers every loop iteration
     updateBoostTimer();
+    updateLowTimer();
     
     // Process debounced commands in remote client mode
     #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
@@ -301,7 +423,7 @@ void ControlManager::updateFanSpeedFromCAN(uint8_t speed) {
     
     // Only update if speed actually changed AND we're not in an active boost
     // (During boost, we control the speed locally)
-    if (!boost_timer_active && speed != current_fan_speed) {
+    if (!boost_timer_active && !low_timer_active && speed != current_fan_speed) {
         current_fan_speed = speed;
         speed_before_boost = speed;  // Update our baseline
         
@@ -344,6 +466,15 @@ void ControlManager::updateTempProfileFromCAN(uint8_t profile) {
         #endif
         
         GUI_update_temp_profile_display_from_cpp(profile);
+    }
+}
+
+void ControlManager::updateOperatingModeFromCAN(bool is_auto) {
+    last_can_feedback = millis();
+    demo_mode = false;
+    if (is_auto != auto_mode_active) {
+        auto_mode_active = is_auto;
+        GUI_update_auto_mode_display_from_cpp(is_auto);
     }
 }
 
@@ -396,6 +527,20 @@ void ControlManager::sendTempProfileCommand(uint8_t profile) {
         if (comfoair) {
             Serial.printf("ControlManager: Sending CAN command: %s\n", commands[profile]);
             comfoair->sendCommand(commands[profile]);
+        }
+    #endif
+}
+
+void ControlManager::sendAutoModeCommand() {
+    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+        if (mqtt) {
+            Serial.println("ControlManager: Sending MQTT command: auto");
+            mqtt->writeToTopic(MQTT_PREFIX "/commands/auto", "");
+        }
+    #else
+        if (comfoair) {
+            Serial.println("ControlManager: Sending CAN command: auto");
+            comfoair->sendCommand("auto");
         }
     #endif
 }
@@ -490,6 +635,30 @@ void GUI_update_boost_timer_display(int minutes_remaining) {
     }
     
     lv_obj_invalidate(GUI_Label__screen__boosttimer);
+}
+
+void GUI_update_auto_mode_display_from_cpp(bool is_auto) {
+    if (!hasDisplay()) return;
+    lv_color_t bg = is_auto ? lv_color_hex(0x00AEEF) : lv_color_hex(0x002138);
+    lv_obj_set_style_bg_color(GUI_Button__screen__buttonauto, bg, LV_PART_MAIN);
+    GUI_request_display_refresh();
+    lv_obj_invalidate(GUI_Button__screen__buttonauto);
+}
+
+void GUI_update_low_2h_display_from_cpp(bool active, int minutes_remaining) {
+    if (!hasDisplay()) return;
+    lv_color_t bg = active ? lv_color_hex(0x00AEEF) : lv_color_hex(0x002138);
+    lv_obj_set_style_bg_color(GUI_Button__screen__buttonlow2h, bg, LV_PART_MAIN);
+    if (active) {
+        char buf[16];
+        if (minutes_remaining < 0) minutes_remaining = 0;
+        snprintf(buf, sizeof(buf), "1 (%d')", minutes_remaining);
+        lv_label_set_text(GUI_Label__screen__labellow2h, buf);
+    } else {
+        lv_label_set_text(GUI_Label__screen__labellow2h, "LOW 2H");
+    }
+    GUI_request_display_refresh();
+    lv_obj_invalidate(GUI_Button__screen__buttonlow2h);
 }
 
 }  // extern "C"

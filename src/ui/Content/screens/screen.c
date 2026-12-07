@@ -166,6 +166,40 @@ void GUI_initScreen__screen () {
       lv_obj_set_style_text_font( GUI_Label__screen__boosttimer, &defaultsmall_1, LV_PART_MAIN );
       lv_obj_add_flag( GUI_Label__screen__boosttimer, LV_OBJ_FLAG_HIDDEN );  // Hidden by default
 
+     GUI_Button__screen__buttonauto = lv_button_create( GUI_Screen__screen );
+     lv_obj_set_align( GUI_Button__screen__buttonauto, LV_ALIGN_CENTER );
+     lv_obj_set_pos( GUI_Button__screen__buttonauto, 34, 80 );
+     lv_obj_set_size( GUI_Button__screen__buttonauto, 96, 34 );
+     lv_obj_set_style_radius( GUI_Button__screen__buttonauto, 17, LV_PART_MAIN );
+     lv_obj_set_style_bg_color( GUI_Button__screen__buttonauto, lv_color_hex(0x002138), LV_PART_MAIN );
+     lv_obj_set_style_bg_opa( GUI_Button__screen__buttonauto, LV_OPA_COVER, LV_PART_MAIN );
+     lv_obj_set_style_border_color( GUI_Button__screen__buttonauto, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+     lv_obj_set_style_border_width( GUI_Button__screen__buttonauto, 2, LV_PART_MAIN );
+     lv_obj_add_event_cb( GUI_Button__screen__buttonauto, GUI_event__Button__screen__buttonauto__Clicked, LV_EVENT_CLICKED, NULL );
+
+      GUI_Label__screen__labelauto = lv_label_create( GUI_Button__screen__buttonauto );
+      lv_obj_set_align( GUI_Label__screen__labelauto, LV_ALIGN_CENTER );
+      lv_obj_set_size( GUI_Label__screen__labelauto, LV_SIZE_CONTENT, LV_SIZE_CONTENT );
+      lv_obj_set_style_text_color( GUI_Label__screen__labelauto, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+      lv_obj_set_style_text_font( GUI_Label__screen__labelauto, &defaultsmall_1, LV_PART_MAIN );
+
+     GUI_Button__screen__buttonlow2h = lv_button_create( GUI_Screen__screen );
+     lv_obj_set_align( GUI_Button__screen__buttonlow2h, LV_ALIGN_CENTER );
+     lv_obj_set_pos( GUI_Button__screen__buttonlow2h, -159, -131 );
+     lv_obj_set_size( GUI_Button__screen__buttonlow2h, 120, 39 );
+     lv_obj_set_style_radius( GUI_Button__screen__buttonlow2h, 19, LV_PART_MAIN );
+     lv_obj_set_style_bg_color( GUI_Button__screen__buttonlow2h, lv_color_hex(0x002138), LV_PART_MAIN );
+     lv_obj_set_style_bg_opa( GUI_Button__screen__buttonlow2h, LV_OPA_COVER, LV_PART_MAIN );
+     lv_obj_set_style_border_color( GUI_Button__screen__buttonlow2h, lv_color_hex(0x00AEEF), LV_PART_MAIN );
+     lv_obj_set_style_border_width( GUI_Button__screen__buttonlow2h, 2, LV_PART_MAIN );
+     lv_obj_add_event_cb( GUI_Button__screen__buttonlow2h, GUI_event__Button__screen__buttonlow2h__Clicked, LV_EVENT_CLICKED, NULL );
+
+      GUI_Label__screen__labellow2h = lv_label_create( GUI_Button__screen__buttonlow2h );
+      lv_obj_set_align( GUI_Label__screen__labellow2h, LV_ALIGN_CENTER );
+      lv_obj_set_size( GUI_Label__screen__labellow2h, LV_SIZE_CONTENT, LV_SIZE_CONTENT );
+      lv_obj_set_style_text_color( GUI_Label__screen__labellow2h, lv_color_hex(0xFFFFFF), LV_PART_MAIN );
+      lv_obj_set_style_text_font( GUI_Label__screen__labellow2h, &largebold_1, LV_PART_MAIN );
+
 
     GUI_initScreenStyles__screen();
     GUI_initScreenTexts__screen();
@@ -181,7 +215,9 @@ void GUI_initScreenTexts__screen () {
      lv_label_set_text( GUI_Label__screen__outsideTemp, "16°C" );
      lv_label_set_text( GUI_Label__screen__insideHum, "45%" );
      lv_label_set_text( GUI_Label__screen__outsideHum, "85%" );
-     lv_label_set_text( GUI_Label__screen__auto, "Auto" ); 
+     lv_label_set_text( GUI_Label__screen__auto, "Auto" );
+     lv_label_set_text( GUI_Label__screen__labelauto, "AUTO" );
+     lv_label_set_text( GUI_Label__screen__labellow2h, "LOW 2H" );
      lv_dropdown_set_options( GUI_Dropdown__screen__modedropdown, "NORMAL\nCOOLING\nHEATING" );
 }
 

@@ -9,9 +9,15 @@
 #ifndef TWAI_WRAPPER_H
 #define TWAI_WRAPPER_H
 
+#ifdef NATIVE_TEST
+#include <Arduino.h>
+#include <vector>
+#include <cstring>
+#else
 #include <Arduino.h>
 #include "driver/twai.h"
 #include "../board_config.h"  // Centralized board detection and pin config
+#endif
 
 // CAN_FRAME structure compatible with old esp32_can library
 typedef struct {
@@ -26,6 +32,28 @@ typedef struct {
     } data;
 } CAN_FRAME;
 
+#ifdef NATIVE_TEST
+class TWAIWrapper {
+public:
+    std::vector<CAN_FRAME> sent_frames;
+    std::vector<CAN_FRAME> rx_queue;
+    bool initialized = true;
+
+    bool begin(uint32_t) { initialized = true; return true; }
+    void setDebuggingMode(bool) {}
+    void watchFor() {}
+    bool read(CAN_FRAME &frame) {
+        if (rx_queue.empty()) return false;
+        frame = rx_queue.front();
+        rx_queue.erase(rx_queue.begin());
+        return true;
+    }
+    bool sendFrame(CAN_FRAME &frame) {
+        sent_frames.push_back(frame);
+        return true;
+    }
+};
+#else
 class TWAIWrapper {
 private:
     bool initialized;
@@ -175,6 +203,7 @@ public:
         return false;
     }
 };
+#endif // NATIVE_TEST
 
 // Global instance to replace CAN0
 extern TWAIWrapper CAN0;

@@ -124,3 +124,9 @@
 // Recommended: 0 for comfortable viewing
 #define DIMMING_DEFAULT_BRIGHTNESS 0
 
+// ============================================================================
+// OTA Web Interface Authentication
+// ============================================================================
+#define OTA_USER "admin"
+#define OTA_PASS "comfoair"
+

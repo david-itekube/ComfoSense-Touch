@@ -32,7 +32,7 @@ HA's MQTT integration echoes commands back when it sees state changes. The bridg
 **Do NOT add echo-prevention conditions in HA automations** (e.g., comparing `trigger.to_state.state` to a fan speed sensor). The firmware dedup handles this. HA-side conditions can silently block commands when the sensor value is stale or retained — this is especially problematic for `fan_speed` which is published with retain.
 
 ### MQTT Publishing
-- Always publish every decoded CAN value to MQTT (do NOT deduplicate/publish-on-change) — at QoS 0, HA can miss a single publish and never recover until the next change
+- Publish changed values immediately and force-republish all values every 10s (heartbeat via `lastPublished` in `comfoair.cpp`) — reduces broker load while recovering from QoS 0 drops
 - Only retain key topics: `fan_speed`, temps, humidity, `temp_profile`, filter, errors
 - Retaining ALL topics floods the broker with disk writes and slows command delivery
 

@@ -288,14 +288,17 @@ namespace comfoair {
           subscribe("temp_profile_warm");
 
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "ventilation_level", [this](char const * _1,uint8_t const * _2, int _3) {
-            sprintf(otherBuf, "ventilation_level_%d", _2[0] - 48);
+            if (_3 < 1 || _2[0] < '0' || _2[0] > '3') {
+              Serial.printf("MQTT: Invalid ventilation_level payload (len=%d)\n", _3);
+              return false;
+            }
+            uint8_t requested_speed = _2[0] - '0';
+            sprintf(otherBuf, "ventilation_level_%d", requested_speed);
             Serial.print("Received: ");
             Serial.println(_1);
             Serial.println(otherBuf);
 
-            
             // Dedup: ignore if speed matches CAN-confirmed MVHR speed (HA echo)
-            uint8_t requested_speed = _2[0] - 48;
             unsigned long now = millis();
             bool is_echo = (requested_speed <= 3 &&
                             requested_speed == this->current_fan_speed &&
@@ -314,12 +317,15 @@ namespace comfoair {
           });
           
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "set_mode", [this](char const * _1,uint8_t const * _2, int _3) {
-            if (memcmp("auto", _2, 4) == 0) {
+            if (_3 >= 4 && memcmp("auto", _2, 4) == 0) {
               Serial.print("Received: ");
               Serial.println(_1);
               return this->comfoMessage.sendCommand("auto");
-            } else {
+            } else if (_3 >= 6 && memcmp("manual", _2, 6) == 0) {
               return this->comfoMessage.sendCommand("manual");
+            } else {
+              Serial.printf("MQTT: Invalid set_mode payload (len=%d)\n", _3);
+              return false;
             }
           });
              Serial.println("MQTT subscriptions complete");
@@ -348,7 +354,7 @@ namespace comfoair {
       static unsigned long last_can_rx_report = 0;
       static int can_rx_count = 0;
       
-      // ✅ Request slow-changing data periodically (every 4 hours)
+      // ✅ Request slow-changing data periodically (every 10 minutes)
       // Filter days, target temp, bypass status, and operating mode change very slowly
       static unsigned long last_slow_data_request = 0;
       static bool slow_data_request_initialized = false;
@@ -415,11 +421,11 @@ namespace comfoair {
         if (this->comfoMessage.decode(&this->canMessage, &this->decodedMessage)) {
           // âœ… Make local copies IMMEDIATELY after decode to prevent corruption
           char decoded_name[40];
-          char decoded_val[15];
+          char decoded_val[20];
           strncpy(decoded_name, this->decodedMessage.name, 39);
           decoded_name[39] = '\0';
-          strncpy(decoded_val, this->decodedMessage.val, 14);
-          decoded_val[14] = '\0';
+          strncpy(decoded_val, this->decodedMessage.val, 19);
+          decoded_val[19] = '\0';
           
           /*
           Serial.print("  â†’ ");
@@ -554,6 +560,10 @@ namespace comfoair {
               if (strcmp(decoded_val, "cold") == 0) profile = 1;
               else if (strcmp(decoded_val, "warm") == 0) profile = 2;
               controlManager->updateTempProfileFromCAN(profile);
+            }
+            else if (strcmp(decoded_name, "operating_mode") == 0) {
+              bool is_auto = (strcmp(decoded_val, "auto") == 0);
+              controlManager->updateOperatingModeFromCAN(is_auto);
             }
           }
           

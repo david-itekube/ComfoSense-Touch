@@ -11,7 +11,8 @@ namespace comfoair {
                  last_reconnect_attempt(0),
                  connection_lost_time(0),
                  reconnect_attempts(0),
-                 wifi_event_registered(false) {
+                 wifi_event_registered(false),
+                 wifi_icon_dirty(false) {
   }
   
   void WiFi::setup() {
@@ -83,7 +84,7 @@ namespace comfoair {
         connected = true;
         reconnect_attempts = 0;
         logConnectionStats();
-        updateWiFiIcon();
+        wifi_icon_dirty = true;
         break;
         
       case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
@@ -122,7 +123,7 @@ namespace comfoair {
             connected = false;
             connection_lost_time = millis();
             reconnect_attempts = 0;
-            updateWiFiIcon();
+            wifi_icon_dirty = true;
             
             // ESP32's setAutoReconnect(true) will handle reconnection automatically
             Serial.println("WiFi: Auto-reconnect will attempt to restore connection...");
@@ -140,6 +141,11 @@ namespace comfoair {
   }
 
   void WiFi::loop() {
+    if (wifi_icon_dirty) {
+      wifi_icon_dirty = false;
+      updateWiFiIcon();
+    }
+
     unsigned long now = millis();
     
     // Periodically check WiFi status (less frequently now, as events handle most state changes)
