@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0-beta.1] - 2026-12-07
+
 ### Added
 - **UI Controls & Screens**:
   - `AUTO` ventilation button on the main screen synced with `operating_mode`.
@@ -62,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Baseline release tracked from `main`.
 
+[1.6.0-beta.1]: https://github.com/david-itekube/ComfoSense-Touch/compare/v1.5.2...v1.6.0-beta.1
 [1.5.2]: https://github.com/vincentmakes/ComfoSense-Touch/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/vincentmakes/ComfoSense-Touch/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/vincentmakes/ComfoSense-Touch/releases/tag/v1.5.0
