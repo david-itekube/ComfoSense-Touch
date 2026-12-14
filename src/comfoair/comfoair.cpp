@@ -1,14 +1,20 @@
 #include "comfoair.h"
 #include "commands.h"
+#ifndef HEADLESS_BRIDGE
 #include "sensor_data.h"
 #include "filter_data.h"
 #include "control_manager.h"
-#include "error_data.h" 
+#include "error_data.h"
 #include "../time/time_manager.h"
+#endif
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+#include "../matter/matter_bridge.h"
+#endif
 #include "../mqtt/mqtt.h"
 #include "../secrets.h"
 
 #include "../serial_logger.h"
+#undef Serial
 #define Serial LogSerial 
 
 // Only include TWAI wrapper in non-remote client mode
@@ -70,13 +76,13 @@ void printFrame2(CAN_FRAME *message)
   }); }
 
 extern comfoair::MQTT *mqtt;
-char mqttTopicMsgBuf[30];
-char mqttTopicValBuf[30];
+char mqttTopicMsgBuf[64];
+char mqttTopicValBuf[32];
 char otherBuf[30];
 
 // Track last published MQTT values — only publish on change to reduce broker load
 // Zero heap allocation: fixed arrays with strcmp (no std::map/std::string)
-#define MAX_PUBLISHED_TOPICS 24
+#define MAX_PUBLISHED_TOPICS 56
 struct LastPublishedEntry {
   char name[40];
   char value[30];
@@ -124,6 +130,12 @@ namespace comfoair {
     errorManager = manager;
     Serial.println("ComfoAir: ErrorDataManager linked ");
   }
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+  void ComfoAir::setMatterBridge(MatterBridge* bridge) {
+    matterBridge = bridge;
+    Serial.println("ComfoAir: MatterBridge linked");
+  }
+#endif
   // ============================================================================
 
   bool ComfoAir::sendCommand(const char* command) {
@@ -172,12 +184,14 @@ namespace comfoair {
   void ComfoAir::handleDeviceTimeResponse(uint32_t device_seconds) {
     #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
       Serial.println("ComfoAir: handleDeviceTimeResponse() not used in Remote Client Mode");
-    #else
+    #elif !defined(HEADLESS_BRIDGE)
       if (timeManager) {
         timeManager->onDeviceTimeReceived(device_seconds);
       } else {
         Serial.println("ComfoAir: Received device time but TimeManager not linked!");
       }
+    #else
+      (void)device_seconds;
     #endif
   }
 
@@ -265,7 +279,6 @@ namespace comfoair {
         Serial.println("CAN init FAILED!");
         return;
       }
-      CAN0.watchFor();
       
       Serial.println("CAN initialized at 50 kbps");
       Serial.println("=== CAN Bus Ready ===\n");
@@ -315,7 +328,7 @@ namespace comfoair {
             if (is_echo) {
               Serial.printf("    Echo ignored - MVHR already at speed %d (cmd %lu ms ago)\n",
                             requested_speed, now - this->last_fan_speed_command_time);
-
+              return false;
             } else {
               Serial.printf("  Sending command to MVHR\n");
 
@@ -339,10 +352,38 @@ namespace comfoair {
 
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "away_days", [this](char const * _1, uint8_t const * _2, int _3) {
             (void)_1;
-            int days = (_3 > 0) ? atoi((const char*)_2) : 0;
-            if (days < 0) days = 0;
-            if (days > 365) days = 365;
+            if (_3 <= 0 || _3 >= 8) {
+              Serial.printf("MQTT: Invalid away_days payload (len=%d)\n", _3);
+              return false;
+            }
+            char buf[8];
+            memcpy(buf, _2, _3);
+            buf[_3] = '\0';
+            char* endptr = nullptr;
+            long days = strtol(buf, &endptr, 10);
+            if (endptr == buf || *endptr != '\0' || days < 0 || days > 365) {
+              Serial.printf("MQTT: Invalid away_days value '%s'\n", buf);
+              return false;
+            }
             return this->comfoMessage.sendAwayDays((uint16_t)days);
+          });
+
+          mqtt->subscribeTo(MQTT_PREFIX "/commands/" "set_bypass_mode", [this](char const * _1, uint8_t const * _2, int _3) {
+            (void)_1;
+            if (_3 >= 4 && memcmp("auto", _2, 4) == 0) return this->comfoMessage.sendCommand("bypass_auto");
+            if (_3 >= 9 && memcmp("activated", _2, 9) == 0) return this->comfoMessage.sendCommand("bypass_activate_1h");
+            if (_3 >= 11 && memcmp("deactivated", _2, 11) == 0) return this->comfoMessage.sendCommand("bypass_deactivate_1h");
+            Serial.printf("MQTT: Invalid set_bypass_mode payload (len=%d)\n", _3);
+            return false;
+          });
+
+          mqtt->subscribeTo(MQTT_PREFIX "/commands/" "set_temp_profile", [this](char const * _1, uint8_t const * _2, int _3) {
+            (void)_1;
+            if (_3 >= 4 && memcmp("auto", _2, 4) == 0) return this->comfoMessage.sendCommand("temp_profile_normal");
+            if (_3 >= 4 && memcmp("cold", _2, 4) == 0) return this->comfoMessage.sendCommand("temp_profile_cool");
+            if (_3 >= 4 && memcmp("warm", _2, 4) == 0) return this->comfoMessage.sendCommand("temp_profile_warm");
+            Serial.printf("MQTT: Invalid set_temp_profile payload (len=%d)\n", _3);
+            return false;
           });
              Serial.println("MQTT subscriptions complete");
 
@@ -414,6 +455,14 @@ namespace comfoair {
       CAN_FRAME incoming;
       while (CAN0.read(incoming)) {
         can_rx_count++;
+        unsigned long now_rx = millis();
+        last_can_rx_ms = now_rx;
+        if (mqtt && mqtt->isConnected() &&
+            (!can_bus_online || now_rx - last_bus_heartbeat_ms >= 30000)) {
+          can_bus_online = true;
+          last_bus_heartbeat_ms = now_rx;
+          mqtt->writeToTopic(MQTT_PREFIX "/bus", "online", true);
+        }
 
         // Report CAN RX rate every 10 seconds
         if (millis() - last_can_rx_report >= 10000) {
@@ -511,8 +560,8 @@ namespace comfoair {
             }
 
             if (changed) {
-              sprintf(mqttTopicMsgBuf, "%s/%s", MQTT_PREFIX, decoded_name);
-              sprintf(mqttTopicValBuf, "%s", decoded_val);
+              snprintf(mqttTopicMsgBuf, sizeof(mqttTopicMsgBuf), "%s/%s", MQTT_PREFIX, decoded_name);
+              snprintf(mqttTopicValBuf, sizeof(mqttTopicValBuf), "%s", decoded_val);
               bool retain = (strcmp(decoded_name, "fan_speed") == 0 ||
                              strcmp(decoded_name, "extract_air_temp") == 0 ||
                              strcmp(decoded_name, "outdoor_air_temp") == 0 ||
@@ -528,6 +577,18 @@ namespace comfoair {
           // âœ… DEBUG: Check routing logic
          // Serial.println("  â†’ Checking sensor data routing...");
           
+          // Always track current_fan_speed for MQTT echo deduplication (even in HEADLESS_BRIDGE)
+          if (strcmp(decoded_name, "fan_speed") == 0) {
+            current_fan_speed = atoi(decoded_val);
+          }
+
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+          if (matterBridge) {
+            matterBridge->onCanValue(decoded_name, decoded_val);
+          }
+#endif
+
+#ifndef HEADLESS_BRIDGE
           // Route sensor data
           if (sensorManager) {
             if (strcmp(decoded_name, "extract_air_temp") == 0) {
@@ -630,8 +691,16 @@ namespace comfoair {
               errorManager->updateWarningSystem(error_value);
             }
           }
+#endif // !HEADLESS_BRIDGE
           // ============================================================================
         }
+      }
+
+      // Mark CAN bus offline in HA if no frame received for 60 seconds
+      if (can_bus_online && mqtt && mqtt->isConnected() &&
+          (millis() - last_can_rx_ms > 60000)) {
+        can_bus_online = false;
+        mqtt->writeToTopic(MQTT_PREFIX "/bus", "offline", true);
       }
     #endif
   }

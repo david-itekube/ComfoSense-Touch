@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0-beta.2] - 2026-12-09
+
+### Added
+- **M5Stack NanoC6 (ESP32-C6) Headless Bridge** ([platformio.ini](platformio.ini)): added `[env:nanoc6]` (`HEADLESS_BRIDGE=1`) for an ESP32-C6 CAN-to-MQTT bridge using an external 3.3V CAN transceiver (GPIO2 TX / GPIO1 RX).
+- **Home Assistant MQTT Auto-Discovery** (`src/mqtt/ha_discovery.cpp`, `src/mqtt/ha_discovery.h`): `publishHADiscovery()` publishes HA MQTT discovery payloads on MQTT connect in bridge mode.
+- **Persistent Runtime Configuration** (`src/config/app_config.cpp`, `src/config/app_config.h`): `AppConfig` stores MQTT host, port, credentials, and CAN TX/RX GPIO overrides.
+- **GitHub Actions CI** (`.github/workflows/ci.yml`): automated `pio test -e native` and firmware builds for `esp32s3` and `nanoc6`.
+- **Unit Tests**: expanded `test/test_can_decode/test_main.cpp` and mocks (`test/mocks/WiFi.h`, `test/mocks/secrets.h`, `test/mocks/PubSubClient.h`).
+
 ## [1.6.0-beta.1] - 2026-12-07
 
 ### Added
@@ -64,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Baseline release tracked from `main`.
 
+[1.6.0-beta.2]: https://github.com/david-itekube/ComfoSense-Touch/compare/v1.6.0-beta.1...v1.6.0-beta.2
 [1.6.0-beta.1]: https://github.com/david-itekube/ComfoSense-Touch/compare/v1.5.2...v1.6.0-beta.1
 [1.5.2]: https://github.com/vincentmakes/ComfoSense-Touch/compare/v1.5.1...v1.5.2
 [1.5.1]: https://github.com/vincentmakes/ComfoSense-Touch/compare/v1.5.0...v1.5.1

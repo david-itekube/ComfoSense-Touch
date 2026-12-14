@@ -95,6 +95,7 @@ private:
     void updateDisplay();     // Update fan speed display and timer
     
     // Send command (via CAN or MQTT depending on configuration)
+    void dispatchCommand(const char* cmd);
     void sendFanSpeedCommand(uint8_t speed);
     void sendTempProfileCommand(uint8_t profile);
     void sendAutoModeCommand();

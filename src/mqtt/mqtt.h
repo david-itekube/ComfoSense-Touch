@@ -3,7 +3,9 @@
 
 #include <inttypes.h>
 #include <PubSubClient.h>
+#include <functional>
 #include <map>
+#include <string>
 
 namespace comfoair {
   class MQTT {

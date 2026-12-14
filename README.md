@@ -1,8 +1,14 @@
 # Zehnder Comfoair Q350 MQTT bridge + Touch Screen
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/vincentmakes)  
 
-## Stable release - 25.03.2026
-The latest update has several improvements, ensuring clean processing of the CAN frames/commands and making sure that all necessary data is pulled at startup. Automation yaml in Home Assistant is also updated accordingly for the fan speed control. Tested on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) as MQTT Bridge (server) and [Waveshare ESP32-S3-Touch Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371) as client display (Works on both Rev3 and Rev4)
+## Beta release — v1.6.0-beta.1 (2026-12-14)
+Latest changes on `main`:
+- **Home Assistant MQTT Discovery**: automatic device registration (`ComfoAir Q MVHR`) with sensors, binary sensors (including CAN bus connectivity `comfoair/bus`), `fan`, `select`s (`fan_speed`, `operating_mode`, `bypass_mode`, `temp_profile`), `away_days` number, and boost/unbalance buttons — no manual YAML required.
+- **M5Stack NanoC6 (ESP32-C6) headless bridge**: dedicated `[env:nanoc6]` (with Matter, 4 MB flash, `NO_OTA=1` — flash via USB-C) and `[env:nanoc6_nomatter]` (without Matter) environments.
+- **Dynamic NVS config & WiFiManager**: MQTT host/port/user/pass and CAN TX/RX GPIOs stored in NVS (`Preferences`), configurable via the `ComfoSense-Setup` captive portal or the authenticated web `/config` page.
+- **Reliability & security**: hardware watchdog (`esp_task_wdt`), MAC-unique DHCP hostname & mDNS (`comfoesp32-<mac>.local`), bounded MQTT buffers/payload parsing, `/config` input validation, `BOOT_BUTTON_PIN` pull-up for Matter reset, and native unit tests + GitHub Actions CI.
+
+Tested builds: `pio test -e native`, `pio run -e esp32s3`, `pio run -e nanoc6`. Hardware tested previously on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) and [Waveshare ESP32-S3-Touch Rev3/Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371).
 
 
 
@@ -57,7 +63,11 @@ Watchout that Waveshare also has a 4.3in device which wouldn't work for this pro
 
 2. Optionally (Rev 3 only): two SMD resistors, size 0402 (0R or a wire and a 100k value) in order for the dimming feature to work. **Rev 4 does not require any hardware modification** — it has a dedicated CH32V003 chip that handles backlight PWM natively. See the Dimming section for more details.
 
-3. For the Bridge, this device is ideal: https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371 . This firmware is fully compatible with it and requires few adjustments of the PINs in twai_wrapper and main.cpp to be fully functional.
+3. For the Bridge, this device is ideal: https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371 . This firmware is fully compatible with it.
+
+4. Alternative compact bridge: **M5Stack NanoC6 (ESP32-C6, 4 MB flash)** with an external CAN transceiver (`CAN_TX_GPIO` / `CAN_RX_GPIO` configurable in `secrets.h`, defaults: `TX=2`, `RX=1`):
+   > [!WARNING]
+   > The M5NanoC6 Grove port outputs **5 V** (not 3.3 V), while the **SN65HVD230** transceiver is **3.3 V only** (max 3.6 V). Use either a 5 V → 3.3 V LDO (e.g. AMS1117-3.3) to power the SN65HVD230, an **M5Stack CAN Bus Unit (CA-IS3050G)**, or a **TJA1050** with a voltage divider (`1 kΩ` / `2 kΩ`) on `RX → GPIO1`. Do **not** use SPI-based MCP2515 modules.
 
 ## Home Assistant Dashboard
 Having this setup will allow you to consume all the sensor data coming from the ComfoAir and display that in a HA Dashboard, like this one.  
@@ -76,9 +86,20 @@ In **platformio.in**i, set the path to your device (by default it is **/dev/cu.u
 Then compile the code using PlatformIO:
 
 ```shell
-pio run -t clean
+# Unit tests (PC, no hardware required)
+pio test -e native
+
+# Waveshare ESP32-S3 Touch LCD (Rev3/Rev4) or ESP32-S3-RS485-CAN
 pio run -e esp32s3
 pio run -t upload -e esp32s3
+
+# M5Stack NanoC6 headless CAN <-> MQTT bridge (4 MB flash, with Matter, USB-C flash only)
+pio run -e nanoc6
+pio run -t upload -e nanoc6
+
+# M5Stack NanoC6 headless CAN <-> MQTT bridge (without Matter)
+pio run -e nanoc6_nomatter
+
 pio device monitor -b 115200
 ```
 That's it ! Check further below for the mounting bracket to install it on the wall and options for dimming the screen (Rev 3 requires hardware changes, Rev 4 works out of the box)

@@ -9,6 +9,9 @@ namespace comfoair {
   class ControlManager;
   class TimeManager;
   class ErrorDataManager;  // ← NEW
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+  class MatterBridge;
+#endif
 }
 
 namespace comfoair {
@@ -22,6 +25,9 @@ namespace comfoair {
       void setControlManager(ControlManager* manager);
       void setTimeManager(TimeManager* manager);
       void setErrorDataManager(ErrorDataManager* manager);  // ← NEW
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+      void setMatterBridge(MatterBridge* bridge);
+#endif
       
       // Send CAN command
       bool sendCommand(const char* command);
@@ -48,6 +54,9 @@ namespace comfoair {
       ControlManager* controlManager;
       TimeManager* timeManager;
       ErrorDataManager* errorManager;  // ← NEW
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+      MatterBridge* matterBridge = nullptr;
+#endif
       
       // Echo detection: ignore MQTT commands matching CAN-confirmed speed
       unsigned long last_fan_speed_command_time;  // When we last sent a speed command
@@ -60,6 +69,9 @@ namespace comfoair {
       uint8_t slow_data_step = 0;
       unsigned long last_slow_data_step_time = 0;
       bool can_ever_received = false;
+      bool can_bus_online = false;
+      unsigned long last_can_rx_ms = 0;
+      unsigned long last_bus_heartbeat_ms = 0;
   };
 }
 

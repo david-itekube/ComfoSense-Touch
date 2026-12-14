@@ -1,7 +1,11 @@
 #include "../secrets.h"
 #include <WiFi.h>
+#include <WiFiManager.h>
 #include "wifi.h"
+#include "../config/app_config.h"
+#ifndef HEADLESS_BRIDGE
 #include "../ui/GUI.h"
+#endif
 #include "../board_config.h"  // For hasDisplay()
 
 namespace comfoair {
@@ -34,10 +38,53 @@ namespace comfoair {
     ::WiFi.setAutoReconnect(true);      // Enable ESP32's built-in reconnection
     ::WiFi.setSleep(false);             // Disable WiFi sleep for better reliability
     ::WiFi.setTxPower(WIFI_POWER_19_5dBm);  // Maximum power for better range
-    ::WiFi.setHostname("comfoair-bridge");
+    uint8_t mac[6];
+    ::WiFi.macAddress(mac);
+    char host[32];
+    snprintf(host, sizeof(host), "comfoair-%02x%02x%02x", mac[3], mac[4], mac[5]);
+    ::WiFi.setHostname(host);
     
-    // Start connection
-    ::WiFi.begin(WIFI_SSID, WIFI_PASS);
+    // Start connection if WIFI_SSID is configured; otherwise fall back to WiFiManager portal
+    loadAppConfig();
+    if (strcmp(WIFI_SSID, "*****") != 0 && strlen(WIFI_SSID) > 0) {
+      ::WiFi.begin(WIFI_SSID, WIFI_PASS);
+    } else {
+      Serial.println("WiFi: WIFI_SSID not set in secrets.h -> starting WiFiManager portal");
+      AppConfig& cfg = getAppConfig();
+      char portBuf[8], txBuf[6], rxBuf[6];
+      snprintf(portBuf, sizeof(portBuf), "%u", cfg.mqtt_port);
+      snprintf(txBuf, sizeof(txBuf), "%d", (int)cfg.can_tx_gpio);
+      snprintf(rxBuf, sizeof(rxBuf), "%d", (int)cfg.can_rx_gpio);
+
+      WiFiManager wm;
+      wm.setConfigPortalTimeout(180);
+      WiFiManagerParameter p_host("mqtt_host", "MQTT Host", cfg.mqtt_host, sizeof(cfg.mqtt_host));
+      WiFiManagerParameter p_port("mqtt_port", "MQTT Port", portBuf, sizeof(portBuf));
+      WiFiManagerParameter p_user("mqtt_user", "MQTT User", cfg.mqtt_user, sizeof(cfg.mqtt_user));
+      WiFiManagerParameter p_pass("mqtt_pass", "MQTT Pass", cfg.mqtt_pass, sizeof(cfg.mqtt_pass));
+      WiFiManagerParameter p_tx("can_tx", "CAN TX GPIO", txBuf, sizeof(txBuf));
+      WiFiManagerParameter p_rx("can_rx", "CAN RX GPIO", rxBuf, sizeof(rxBuf));
+      wm.addParameter(&p_host);
+      wm.addParameter(&p_port);
+      wm.addParameter(&p_user);
+      wm.addParameter(&p_pass);
+      wm.addParameter(&p_tx);
+      wm.addParameter(&p_rx);
+
+      wm.setSaveParamsCallback([&]() {
+        strncpy(cfg.mqtt_host, p_host.getValue(), sizeof(cfg.mqtt_host) - 1);
+        cfg.mqtt_host[sizeof(cfg.mqtt_host) - 1] = '\0';
+        cfg.mqtt_port = (uint16_t)atoi(p_port.getValue());
+        strncpy(cfg.mqtt_user, p_user.getValue(), sizeof(cfg.mqtt_user) - 1);
+        cfg.mqtt_user[sizeof(cfg.mqtt_user) - 1] = '\0';
+        strncpy(cfg.mqtt_pass, p_pass.getValue(), sizeof(cfg.mqtt_pass) - 1);
+        cfg.mqtt_pass[sizeof(cfg.mqtt_pass) - 1] = '\0';
+        cfg.can_tx_gpio = (int8_t)atoi(p_tx.getValue());
+        cfg.can_rx_gpio = (int8_t)atoi(p_rx.getValue());
+        saveAppConfig();
+      });
+      wm.autoConnect("ComfoSense-Setup", "comfoair123");
+    }
     
     // Start as disconnected
     connected = false;
@@ -270,6 +317,9 @@ namespace comfoair {
   }
   
   void WiFi::updateWiFiIcon() {
+#ifdef HEADLESS_BRIDGE
+    return;
+#else
     // CRITICAL: Only update display if it exists (prevents crash on headless boards)
     if (!hasDisplay()) {
       return;
@@ -287,6 +337,7 @@ namespace comfoair {
     
     // 3. Invalidate the object
     lv_obj_invalidate(GUI_Image__screen__wifi);
+#endif
   }
   
 }

@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  native-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PlatformIO
+        run: pip install -U platformio
+      - name: Run native unit tests
+        run: pio test -e native
+
+  build-firmware:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        env: [ esp32s3, nanoc6 ]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PlatformIO
+        run: pip install -U platformio
+      - name: Prepare secrets.h from template
+        run: cp src/secrets_template.h src/secrets.h
+      - name: Build ${{ matrix.env }}
+        run: pio run -e ${{ matrix.env }}

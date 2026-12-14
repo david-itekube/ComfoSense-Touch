@@ -7,106 +7,15 @@
 #include <serial_logger.h>
 #else
 #include "../serial_logger.h"
+#undef Serial
 #define Serial LogSerial 
 #endif
 
 #define min(a,b) ((a) < (b) ? (a): (b))
-#define DEBUG true
-void printFrame(CAN_FRAME *message)
-{/*
-    Serial.print(message->id, HEX);
-    Serial.print(" ");
-    for (byte i = 0; i < message->length; i++) {
-        if(message->data.byte[i] < 16) Serial.print("0");
-        Serial.print(message->data.byte[i], HEX);
-        Serial.print(" ");
-    }
-    Serial.println();*/
-}
-#ifdef DEBUG
-uint8_t hextob(char ch)
-{
-    if (ch >= '0' && ch <= '9') return ch - '0';
-    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
-    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
-    return 0;
-}
-#endif
-namespace comfoair {
-  void ComfoMessage::test(const char * test, const char * name, const char * expectedValue) {
-    #if defined(DEBUG) && !defined(NATIVE_TEST)
-    Serial.print("Testing: ");
-    Serial.print(test);
-    Serial.print(" - ");
-    Serial.print(name);
-    Serial.print(" - ");
-    Serial.println(expectedValue);
 
-    CAN_FRAME frame{};
-    frame.extended = true;
-    frame.rtr = 0;
-    frame.id = 0;    
-    for (uint8_t i=0; i< 8; i++) { 
-      frame.id <<=4; 
-      frame.id += hextob(test[i]); 
-    } 
-    frame.length = hextob(test[8]); 
-    for (uint8_t i=0; i<frame.length; i++) { 
-      frame.data.uint8[i] = (hextob(test[i*2+9]) << 4) + hextob(test[i*2+10]); 
-    } 
-    DecodedMessage decodeddd;  
-    this->decode(&frame, &decodeddd); 
-    if (strcmp(decodeddd.name, name) != 0) {
-      Serial.print("[ERR] Received Name: ");
-      Serial.println(decodeddd.name);
-    }
-    if (strcmp(expectedValue, decodeddd.val) != 0) {
-      Serial.print("[ERR] Received Value: ");
-      Serial.println(decodeddd.val);
-    }
-    #endif
-  }
+namespace comfoair {
   ComfoMessage::ComfoMessage() {
     this->sequence = 0;
-    #if defined(DEBUG) && !defined(NATIVE_TEST) 
-    this->test("00040041107", "away_indicator", "true");
-    this->test("00040041101", "away_indicator", "false");
-    this->test("00104041102", "fan_speed", "2");
-    this->test("00104041100", "fan_speed", "0");
-    this->test("001D4041113", "exhaust_fan_duty", "19");
-    this->test("001D4041126", "exhaust_fan_duty", "38");
-    this->test("001D8041110", "supply_fan_duty", "16");
-    this->test("001DC0412C400", "exhaust_fan_flow", "196");
-    this->test("001DC04128200", "exhaust_fan_flow", "130");
-    this->test("001E00412C800", "supply_fan_flow", "200");
-    this->test("001E00412C900", "supply_fan_flow", "201");
-    this->test("001E40412ED07", "exhaust_fan_speed", "2029");
-    this->test("001E804127F07", "supply_fan_speed", "1919");
-    this->test("0020004123200", "power_consumption_current", "50");
-    this->test("0020004123200", "power_consumption_current", "50");
-    this->test("0035404126E03", "ah_actual", "8.78");
-    this->test("0035404126F03", "ah_actual", "8.79");
-    this->test("0035804125401", "ah_ytd", "340");
-    this->test("0035804125301", "ah_ytd", "339");
-    this->test("0035C04124415", "ah_total", "5444");
-    this->test("003500412DB00", "target_temp", "21.9");
-    this->test("004480412D100", "extract_air_temp", "20.9");
-    this->test("0044C04123700", "exhaust_air_temp", "5.5");
-    this->test("0045004120900", "outdoor_air_temp", "0.9");
-    this->test("004500412FFFF", "outdoor_air_temp", "-0.1");
-    this->test("004500412FFA1", "outdoor_air_temp", "-9.5");
-    this->test("004500412FEB3", "outdoor_air_temp", "-33.3");
-    this->test("004580412C700", "post_heater_temp_before", "19.9");
-    this->test("0048804112D", "extract_air_humidity", "45");
-    this->test("00488041129", "extract_air_humidity", "41");
-    this->test("0048C04115F", "exhaust_air_humidity", "95");
-    this->test("0048C04115E", "exhaust_air_humidity", "94");
-    this->test("00490041146", "outdoor_air_humidity", "70");
-    this->test("00490041143", "outdoor_air_humidity", "67");
-    this->test("00490041145", "outdoor_air_humidity", "69");
-    this->test("0049804111B", "supply_air_humidity", "27");
-    this->test("003740412C700", "post_heater_temp_after", "19.9");
-    #endif
   }
 
   bool ComfoMessage::sendCommand(char const * command) {
@@ -414,7 +323,6 @@ namespace comfoair {
         frame.id = addr.canID();
         memcpy(&frame.data.uint8[1], &buf[i * 7], frame.length - 1);
         CAN0.sendFrame(frame);
-        printFrame(&frame);
       }
 
       // Send last packet
@@ -424,7 +332,6 @@ namespace comfoair {
       frame.id = addr.canID();
       memcpy(&frame.data.uint8[1], &buf[dataGrams * 7], length - dataGrams * 7);
       CAN0.sendFrame(frame);
-      printFrame(&frame);
 
     } else {
       CanAddress addr = CanAddress(0x11, 0x1, 0, 0, 0, 1, this->sequence);
@@ -432,7 +339,6 @@ namespace comfoair {
       frame.length = length;
       memcpy(frame.data.uint8, buf, length);
       CAN0.sendFrame(frame);
-      printFrame(&frame);
     }
     return true;
   }

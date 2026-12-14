@@ -40,8 +40,6 @@ public:
     bool initialized = true;
 
     bool begin(uint32_t) { initialized = true; return true; }
-    void setDebuggingMode(bool) {}
-    void watchFor() {}
     bool read(CAN_FRAME &frame) {
         if (rx_queue.empty()) return false;
         frame = rx_queue.front();
@@ -131,16 +129,6 @@ public:
         initialized = true;
         Serial.println("✅ TWAI Driver started successfully");
         return true;
-    }
-    
-    // Set debugging mode (for compatibility - does nothing)
-    void setDebuggingMode(bool debug) {
-        // Native TWAI doesn't have this, but we keep for compatibility
-    }
-    
-    // Watch for messages (for compatibility - does nothing as filter already set)
-    void watchFor() {
-        // Filter already configured in begin()
     }
     
     // Read a CAN frame (convert TWAI message to CAN_FRAME)

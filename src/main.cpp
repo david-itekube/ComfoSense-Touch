@@ -1,9 +1,13 @@
 #include <Arduino.h>
+#include <esp_task_wdt.h>
+#ifndef HEADLESS_BRIDGE
 #include <Arduino_GFX_Library.h>
 #include <Wire.h>
-#include "TouchDrvGT911.hpp"
+#include "touch/TouchDrvGT911.hpp"
+#endif
 
 #include "serial_logger.h"
+#undef Serial
 #define Serial LogSerial 
 
 // ============================================================================
@@ -17,19 +21,27 @@
 // Your app modules
 #include "wifi/wifi.h"
 #include "comfoair/comfoair.h"
+#ifndef HEADLESS_BRIDGE
 #include "comfoair/sensor_data.h"
 #include "comfoair/filter_data.h"
 #include "comfoair/control_manager.h"
 #include "comfoair/error_data.h"
 #include "screen/screen_manager.h"
+#endif
 #include "mqtt/mqtt.h"
 #include "ota/ota.h"
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+#include "matter/matter_bridge.h"
+#endif
 
+#ifndef HEADLESS_BRIDGE
 #include "time/time_manager.h"
 #include "lvgl.h"
 #include "ui/GUI.h"
+#endif
 
 
+#ifndef HEADLESS_BRIDGE
 // Add counter at top of main.cpp
 static uint32_t touch_read_counter = 0;
 static uint32_t event_fire_counter = 0;
@@ -62,22 +74,27 @@ static lv_color_t *lv_buf1 = nullptr;
 static lv_color_t *lv_buf2 = nullptr;
 static const size_t lv_buf_pixels = SCREEN_WIDTH * 60;
 
-// Your subsystems
+// Track current IO expander GPIO output state
+// V3: maps to TCA9554 output register 0x01 (default 0x0E = backlight+LCD+touch on)
+// V4: maps to CH32V003 output register 0x03 (default 0xFF = all high)
+static uint8_t current_io_output_state = 0x0E;
+#endif // !HEADLESS_BRIDGE
+
+// Your subsystems (common to all targets)
 comfoair::ComfoAir *comfo = nullptr;
 comfoair::WiFi *wifi = nullptr;
 comfoair::MQTT *mqtt = nullptr;
 comfoair::OTA *ota = nullptr;
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+comfoair::MatterBridge *matterBridge = nullptr;
+#endif
+#ifndef HEADLESS_BRIDGE
 comfoair::TimeManager *timeMgr = nullptr;
 comfoair::SensorDataManager *sensorData = nullptr;
 comfoair::FilterDataManager *filterData = nullptr;
 comfoair::ControlManager *controlMgr = nullptr;
 comfoair::ErrorDataManager *errorData = nullptr;
 comfoair::ScreenManager *screenMgr = nullptr;
-
-// Track current IO expander GPIO output state
-// V3: maps to TCA9554 output register 0x01 (default 0x0E = backlight+LCD+touch on)
-// V4: maps to CH32V003 output register 0x03 (default 0xFF = all high)
-static uint8_t current_io_output_state = 0x0E;
 
 // C interface functions for GUI to call control manager
 extern "C" {
@@ -300,22 +317,22 @@ static void lvgl_touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
   static const unsigned long RELEASE_DELAY_MS = 20;      // Reduced from 30ms
   static const unsigned long MIN_PRESS_DURATION_MS = 50; // Reduced from 80ms
   
-  int16_t x[5], y[5];
-  uint8_t touched = touch.getPoint(x, y, 5);
-  bool finger_detected_now = (touched > 0);
+  const TouchPoints &pts = touch.getTouchPoints();
+  bool finger_detected_now = pts.hasPoints();
   unsigned long now = millis();
   
   // Update last seen time whenever we detect touch
   if (finger_detected_now) {
+    const TouchPoint &pt = pts.getPoint(0);
     last_touch_seen = now;
     // LVGL 9.1.0's lv_display_set_rotation rotates rendering output but does NOT
     // auto-transform touch input coordinates. Manual flip needed for V4 (180°).
     if (getDisplayRotation() == 2) {
-      last_x = (SCREEN_WIDTH - 1) - x[0];
-      last_y = (SCREEN_HEIGHT - 1) - y[0];
+      last_x = (SCREEN_WIDTH - 1) - pt.x;
+      last_y = (SCREEN_HEIGHT - 1) - pt.y;
     } else {
-      last_x = x[0];
-      last_y = y[0];
+      last_x = pt.x;
+      last_y = pt.y;
     }
     
     // NEW: Notify screen manager of touch (for NTM wake)
@@ -376,12 +393,14 @@ static void lvgl_touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
   data->point.x = last_x;
   data->point.y = last_y;
 }
+#endif // !HEADLESS_BRIDGE
 
 // ============================================================================
 // SETUP - WITH AUTO BOARD DETECTION!
 // ============================================================================
 
 void setup() {
+#ifndef HEADLESS_BRIDGE
   // ========================================================================
   // Silence CH32V003 buzzer IMMEDIATELY on power-up!
   // The CH32V003 powers up with all outputs HIGH, including BEE_EN (bit 6),
@@ -425,6 +444,7 @@ void setup() {
 
   // If this board isn't V4, these writes are harmless (no device at 0x24).
   // ========================================================================
+#endif // !HEADLESS_BRIDGE
   
   Serial.begin(115200);
   delay(500);
@@ -440,7 +460,8 @@ void setup() {
   // This configures ALL pins (I2C, CAN, Touch) based on detected hardware
   // ========================================================================
   initBoardConfig();
-  
+
+#ifndef HEADLESS_BRIDGE
   // ========================================================================
   // STEP 2: CONDITIONAL DISPLAY INITIALIZATION
   // Only initialize display hardware if we're on Touch LCD board (V3 or V4)
@@ -760,6 +781,7 @@ void setup() {
     Serial.printf("✅ I2C re-initialized: SDA=GPIO%d, SCL=GPIO%d\n", EXPA_I2C_SDA, EXPA_I2C_SCL);
     Serial.println("");
   }
+#endif // !HEADLESS_BRIDGE
   
   // ========================================================================
   // STEP 3: INITIALIZE SUBSYSTEMS (common to all boards)
@@ -772,18 +794,26 @@ void setup() {
   comfo = new comfoair::ComfoAir();
   wifi = new comfoair::WiFi();
   ota = new comfoair::OTA();
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+  matterBridge = new comfoair::MatterBridge();
+  comfo->setMatterBridge(matterBridge);
+  matterBridge->setComfoAir(comfo);
+#endif
+#ifndef HEADLESS_BRIDGE
   timeMgr = new comfoair::TimeManager();
   sensorData = new comfoair::SensorDataManager();
   filterData = new comfoair::FilterDataManager();
   controlMgr = new comfoair::ControlManager();
   errorData = new comfoair::ErrorDataManager();
   screenMgr = new comfoair::ScreenManager();
+#endif
   
   // Initialize MQTT if enabled
   #if MQTT_ENABLED
     mqtt = new comfoair::MQTT();
   #endif
   
+#ifndef HEADLESS_BRIDGE
   // ========================================================================
   // TIME MANAGER CONFIGURATION (Remote Client vs Normal Mode)
   // ========================================================================
@@ -839,6 +869,7 @@ void setup() {
     // Still initialize screen manager but with null callbacks (no hardware control)
     screenMgr->begin(nullptr, nullptr);
   }
+#endif // !HEADLESS_BRIDGE
   
   // Start WiFi connection (non-blocking, max 20 sec)
   Serial.println("\n📡 STARTING WIFI CONNECTION");
@@ -986,13 +1017,20 @@ void setup() {
     #endif
     
     ota->setup();
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+    if (matterBridge) {
+      matterBridge->setup();
+    }
+#endif
     
     // TimeManager setup - always needed for NTP time display
     // In remote client mode: NTP only (no device time sync)
     // In normal mode: NTP + device time sync via CAN
+#ifndef HEADLESS_BRIDGE
     if (timeMgr) {
       timeMgr->setup();  // This will sync NTP time (and device time if not in remote mode)
     }
+#endif
     
   } else {
     Serial.println("No WiFi connection");
@@ -1010,6 +1048,19 @@ void setup() {
   Serial.printf("Free heap: %d KB\n", ESP.getFreeHeap() / 1024);
   Serial.printf("Free PSRAM: %d KB\n", ESP.getFreePsram() / 1024);
 
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+  esp_task_wdt_config_t wdt_cfg = {
+    .timeout_ms = 15000,
+    .idle_core_mask = 0,
+    .trigger_panic = true
+  };
+  if (esp_task_wdt_reconfigure(&wdt_cfg) == ESP_ERR_INVALID_STATE) {
+    esp_task_wdt_init(&wdt_cfg);
+  }
+#else
+  esp_task_wdt_init(15, true);
+#endif
+  esp_task_wdt_add(NULL);
 }
 
 // ============================================================================
@@ -1017,6 +1068,7 @@ void setup() {
 // ============================================================================
 
 void loop() {
+#ifndef HEADLESS_BRIDGE
   static unsigned long last_touch_read = 0;
 
   // Early MQTT drain — process pending messages BEFORE LVGL blocks (10-50ms redraws)
@@ -1059,6 +1111,7 @@ void loop() {
      }
 
   }
+#endif // !HEADLESS_BRIDGE
   
   // ============================================================================
   // CAN PROCESSING (only in non-remote client mode)
@@ -1070,6 +1123,7 @@ void loop() {
     if (comfo) comfo->loop();
 
     // Auto-detect CAN absence after 10s: subscribe to MQTT state fallback if connected
+#ifndef HEADLESS_BRIDGE
     static bool auto_mqtt_fallback_done = false;
     if (!auto_mqtt_fallback_done && millis() > 10000 && comfo && !comfo->hasReceivedCAN() &&
         mqtt && mqtt->isConnected() && hasDisplay()) {
@@ -1091,8 +1145,10 @@ void loop() {
         if (controlMgr && (!comfo || !comfo->hasReceivedCAN())) controlMgr->updateFanSpeedFromCAN(atoi((const char*)p));
       });
     }
+#endif // !HEADLESS_BRIDGE
   #endif
   
+#ifndef HEADLESS_BRIDGE
   // ✅ PRIORITY 5: Manager loops (these handle batched updates)
   // Display-dependent managers only run if display exists
   if (hasDisplay()) {
@@ -1101,6 +1157,7 @@ void loop() {
     if (errorData) errorData->loop();
   }
   if (controlMgr) controlMgr->loop();  // Works in both modes
+#endif // !HEADLESS_BRIDGE
   
   // ✅ PRIORITY 6: Network services (lower priority)
   if (wifi) wifi->loop();
@@ -1111,11 +1168,18 @@ void loop() {
     if (mqtt) mqtt->loop();
     
     if (ota) ota->loop();
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+    if (matterBridge) matterBridge->loop();
+#endif
     
+#ifndef HEADLESS_BRIDGE
     // TimeManager loop - always needed for time display updates
     if (timeMgr) timeMgr->loop();
+#endif
   }
   
+  esp_task_wdt_reset();
+
   // Small delay to allow other tasks
   delay(1);
 

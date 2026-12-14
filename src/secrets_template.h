@@ -135,3 +135,22 @@
 // ============================================================================
 #define DATE_LANG "fr"
 
+// ============================================================================
+// Matter Protocol (NanoC6 / ESP32-C6 only)
+// Set to 0 to disable Matter before compiling (e.g. for MQTT-only bridge)
+// Note: [env:nanoc6_nomatter] in platformio.ini also disables it.
+// ============================================================================
+#ifndef MATTER_ENABLED
+  #ifdef HEADLESS_BRIDGE
+    #define MATTER_ENABLED 1
+  #else
+    #define MATTER_ENABLED 0
+  #endif
+#endif
+
+// ============================================================================
+// CAN Bus Pins (used by HEADLESS_BRIDGE / M5Stack NanoC6)
+// ============================================================================
+#define CAN_TX_GPIO 2
+#define CAN_RX_GPIO 1
+

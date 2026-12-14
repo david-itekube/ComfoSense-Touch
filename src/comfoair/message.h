@@ -17,7 +17,6 @@ namespace comfoair {
   class ComfoMessage {
     public:
       ComfoMessage();
-      void test(const char * test, const char * name, const char * expectedValue);
       bool send(uint8_t length, uint8_t * buf);
       bool send(std::vector<uint8_t> *buf);
       bool decode(CAN_FRAME *frame, DecodedMessage *message);

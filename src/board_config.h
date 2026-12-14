@@ -16,6 +16,8 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include "secrets.h"
+#include "config/app_config.h"
 
 // =============================================================================
 // BOARD TYPE ENUM
@@ -24,7 +26,8 @@ enum BoardType {
     BOARD_UNKNOWN       = 0,
     BOARD_TOUCH_LCD_V3  = 1,   // TCA9554 IO expander at 0x20
     BOARD_TOUCH_LCD_V4  = 2,   // CH32V003 RISC-V MCU at 0x24
-    BOARD_RS485_CAN     = 3    // No IO expander (headless bridge mode)
+    BOARD_RS485_CAN     = 3,   // No IO expander (headless bridge mode)
+    BOARD_NANOC6        = 4    // M5Stack NanoC6 (ESP32-C6 headless CAN-MQTT bridge)
 };
 
 // =============================================================================
@@ -93,6 +96,10 @@ extern BoardType g_board_type;
 // BOARD DETECTION
 // =============================================================================
 inline BoardType detectBoard() {
+#ifdef HEADLESS_BRIDGE
+    g_board_type = BOARD_NANOC6;
+    return BOARD_NANOC6;
+#else
     Serial.println("🔍 AUTO-DETECTING BOARD TYPE AND VERSION...");
     
     // Test 1: Try Touch LCD board I2C pins (SDA=15, SCL=7)
@@ -160,7 +167,23 @@ inline BoardType detectBoard() {
     // Last resort: Default to RS485-CAN if nothing found
     Serial.println("⚠️  No I2C devices detected, defaulting to RS485-CAN board");
     return BOARD_RS485_CAN;
+#endif
 }
+
+#ifndef CAN_TX_GPIO
+#define CAN_TX_GPIO 2
+#endif
+#ifndef CAN_RX_GPIO
+#define CAN_RX_GPIO 1
+#endif
+
+#ifndef BOOT_BUTTON_PIN
+#if CONFIG_IDF_TARGET_ESP32C6
+#define BOOT_BUTTON_PIN 9
+#else
+#define BOOT_BUTTON_PIN 0
+#endif
+#endif
 
 // Initialize board detection - CALL THIS FIRST IN setup()!
 inline void initBoardConfig() {
@@ -205,6 +228,10 @@ inline void initBoardConfig() {
         Serial.println("   CAN:       TX=GPIO15, RX=GPIO16");
         Serial.println("   Display:   None (headless/bridge mode)");
         Serial.println("   GPIO17/18/21: Secured LOW (RS485 transceiver inactive)");
+    } else if (g_board_type == BOARD_NANOC6) {
+        Serial.println("   Board:     M5Stack NanoC6 (ESP32-C6)");
+        Serial.printf("   CAN:       TX=GPIO%d, RX=GPIO%d\n", CAN_TX_GPIO, CAN_RX_GPIO);
+        Serial.println("   Display:   None (headless CAN-MQTT bridge)");
     }
     Serial.println("");
 }
@@ -229,6 +256,7 @@ inline const char* getBoardName() {
         case BOARD_TOUCH_LCD_V3: return "Waveshare ESP32-S3-Touch-LCD-4.0 V3";
         case BOARD_TOUCH_LCD_V4: return "Waveshare ESP32-S3-Touch-LCD-4.0 V4";
         case BOARD_RS485_CAN:    return "Waveshare ESP32-S3-RS485-CAN";
+        case BOARD_NANOC6:       return "M5Stack NanoC6 (CAN-MQTT Bridge)";
         default:                 return "Unknown";
     }
 }
@@ -249,10 +277,12 @@ inline uint8_t getIOExpanderAddr() {
 
 // CAN Bus pins (IDENTICAL on V3 and V4 Touch LCD boards)
 inline gpio_num_t getCAN_TX() {
+    if (g_board_type == BOARD_NANOC6) return (gpio_num_t)comfoair::getAppConfig().can_tx_gpio;
     return hasDisplay() ? GPIO_NUM_6 : GPIO_NUM_15;
 }
 
 inline gpio_num_t getCAN_RX() {
+    if (g_board_type == BOARD_NANOC6) return (gpio_num_t)comfoair::getAppConfig().can_rx_gpio;
     return hasDisplay() ? GPIO_NUM_0 : GPIO_NUM_16;
 }
 

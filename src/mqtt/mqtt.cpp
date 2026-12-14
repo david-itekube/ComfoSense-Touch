@@ -3,8 +3,12 @@
 #include <map>
 #include "../secrets.h"
 #include "../board_config.h"
+#ifndef HEADLESS_BRIDGE
 #include "../ui/GUI.h"
+#endif
 #include "mqtt.h"
+#include "ha_discovery.h"
+#include "../config/app_config.h"
 
 namespace comfoair {
 
@@ -21,11 +25,16 @@ WiFiClient wifiClient;
   }
 
   void MQTT::setup() {
-    this->client.setServer(MQTT_HOST, MQTT_PORT);
+    const AppConfig& cfg = getAppConfig();
+    this->client.setServer(cfg.mqtt_host, cfg.mqtt_port);
     this->client.setSocketTimeout(2);  // Cap TCP operations at 2s (default 15s blocks main loop)
-    this->client.setBufferSize(512);   // Default 256 bytes silently drops larger messages
+    this->client.setBufferSize(1280);  // Fit HA MQTT Discovery JSON payloads
     this->client.setCallback([this](char* topic, unsigned char* payload, unsigned int length){
-      // Null-terminate payload (PubSubClient buffer has room after payload)
+      if (length >= client.getBufferSize()) {
+        Serial.printf("MQTT: Payload too large (%u bytes), dropped\n", length);
+        return;
+      }
+      // Null-terminate payload (safe: length < bufferSize)
       payload[length] = '\0';
 
       Serial.println("-------new message from broker-----");
@@ -54,11 +63,13 @@ WiFiClient wifiClient;
     bool now_conn = client.connected();
     if (now_conn != last_conn) {
       last_conn = now_conn;
+#ifndef HEADLESS_BRIDGE
       if (hasDisplay()) {
         lv_obj_set_style_image_recolor(GUI_Image__screen__mqttstatus,
             now_conn ? lv_color_hex(0x4ADE80) : lv_color_hex(0x64748B), LV_PART_MAIN);
         lv_obj_invalidate(GUI_Image__screen__mqttstatus);
       }
+#endif
     }
   }
 
@@ -90,8 +101,14 @@ WiFiClient wifiClient;
     Serial.print("Attempting MQTT connection...");
     String clientId = "ESP32Client-";
     clientId += String(random(0xffff), HEX);
-    if (client.connect(clientId.c_str(), MQTT_USER, MQTT_PASS)) {
+    const AppConfig& cfg = getAppConfig();
+    if (client.connect(clientId.c_str(), cfg.mqtt_user, cfg.mqtt_pass,
+                       MQTT_PREFIX "/status", 0, true, "offline")) {
       Serial.println("connected");
+#if !(defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE)
+      client.publish(MQTT_PREFIX "/status", "online", true);
+      publishHADiscovery(this->client);
+#endif
       subscribeToTopics();
     } else {
       Serial.print("failed, rc=");

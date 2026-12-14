@@ -2,6 +2,7 @@
 #include <cstring>
 #include "comfoair/message.h"
 #include "comfoair/twai_wrapper.h"
+#include "mqtt/ha_discovery.h"
 
 TWAIWrapper CAN0;
 
@@ -134,6 +135,49 @@ void test_send_away_days(void) {
     TEST_ASSERT_EQUAL_UINT32(1, (uint32_t)CAN0.sent_frames.size()); // 4 bytes -> 1 single frame
 }
 
+void test_send_bypass_and_temp_profile_commands(void) {
+    comfoair::ComfoMessage msg;
+    const char* cmds[] = {
+        "bypass_auto", "bypass_activate_1h", "bypass_deactivate_1h",
+        "temp_profile_normal", "temp_profile_cool", "temp_profile_warm"
+    };
+    for (const char* cmd : cmds) {
+        CAN0.sent_frames.clear();
+        TEST_ASSERT_TRUE(msg.sendCommand(cmd));
+        TEST_ASSERT_GREATER_THAN_UINT32(0, (uint32_t)CAN0.sent_frames.size());
+    }
+}
+
+void test_ha_discovery_payloads(void) {
+    PubSubClient mockClient;
+    comfoair::publishHADiscovery(mockClient);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT32(55, (uint32_t)mockClient.published.size());
+
+    bool found_fan = false;
+    bool found_bus = false;
+    for (const auto& m : mockClient.published) {
+        TEST_ASSERT_TRUE(m.retained);
+        TEST_ASSERT_EQUAL_CHAR('{', m.payload.front());
+        TEST_ASSERT_EQUAL_CHAR('}', m.payload.back());
+        TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"unique_id\":"));
+        TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"availability_topic\":\"comfoair/status\""));
+
+        if (m.topic == "homeassistant/fan/comfoair_010203/mvhr/config") {
+            found_fan = true;
+            TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"value_template\":"));
+            TEST_ASSERT_NULL(strstr(m.payload.c_str(), "\"state_value_template\":"));
+            TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"speed_range_min\":1,\"speed_range_max\":3"));
+        }
+        if (m.topic == "homeassistant/binary_sensor/comfoair_010203/bus/config") {
+            found_bus = true;
+            TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"device_class\":\"connectivity\""));
+            TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"state_topic\":\"comfoair/bus\""));
+        }
+    }
+    TEST_ASSERT_TRUE(found_fan);
+    TEST_ASSERT_TRUE(found_bus);
+}
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -145,5 +189,7 @@ int main(int argc, char** argv) {
     RUN_TEST(test_decode_device_time);
     RUN_TEST(test_send_command_auto_sends_two_frames);
     RUN_TEST(test_send_away_days);
+    RUN_TEST(test_send_bypass_and_temp_profile_commands);
+    RUN_TEST(test_ha_discovery_payloads);
     return UNITY_END();
 }

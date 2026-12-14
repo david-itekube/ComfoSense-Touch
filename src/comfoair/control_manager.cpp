@@ -508,17 +508,7 @@ void ControlManager::setBypassMode(uint8_t mode) {
     bypass_mode[sizeof(bypass_mode) - 1] = '\0';
     GUI_update_bypass_display_from_cpp(bypass_pct, bypass_mode);
 
-    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
-        if (mqtt) {
-            char topic[50];
-            snprintf(topic, sizeof(topic), MQTT_PREFIX "/commands/%s", cmds[mode]);
-            mqtt->writeToTopic(topic, "");
-        }
-    #else
-        if (comfoair) {
-            comfoair->sendCommand(cmds[mode]);
-        }
-    #endif
+    dispatchCommand(cmds[mode]);
 }
 
 void ControlManager::setAwayDays(uint16_t days) {
@@ -553,6 +543,22 @@ void ControlManager::updateAwayFromCAN(bool active) {
 // COMMAND SENDERS
 // ============================================================================
 
+void ControlManager::dispatchCommand(const char* cmd) {
+    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+        if (mqtt) {
+            Serial.printf("ControlManager: Sending MQTT command: %s\n", cmd);
+            char topic[64];
+            snprintf(topic, sizeof(topic), MQTT_PREFIX "/commands/%s", cmd);
+            mqtt->writeToTopic(topic, "");
+        }
+    #else
+        if (comfoair) {
+            Serial.printf("ControlManager: Sending CAN command: %s\n", cmd);
+            comfoair->sendCommand(cmd);
+        }
+    #endif
+}
+
 void ControlManager::sendFanSpeedCommand(uint8_t speed) {
     const char* commands[] = {
         "ventilation_level_0",
@@ -562,20 +568,7 @@ void ControlManager::sendFanSpeedCommand(uint8_t speed) {
     };
     
     if (speed > 3) return;
-    
-    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
-        if (mqtt) {
-            Serial.printf("ControlManager: Sending MQTT command: %s\n", commands[speed]);
-            char topic[50];
-            snprintf(topic, sizeof(topic), MQTT_PREFIX "/commands/%s", commands[speed]);
-            mqtt->writeToTopic(topic, "");
-        }
-    #else
-        if (comfoair) {
-            Serial.printf("ControlManager: Sending CAN command: %s\n", commands[speed]);
-            comfoair->sendCommand(commands[speed]);
-        }
-    #endif
+    dispatchCommand(commands[speed]);
 }
 
 void ControlManager::sendTempProfileCommand(uint8_t profile) {
@@ -586,34 +579,11 @@ void ControlManager::sendTempProfileCommand(uint8_t profile) {
     };
     
     if (profile > 2) return;
-    
-    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
-        if (mqtt) {
-            Serial.printf("ControlManager: Sending MQTT command: %s\n", commands[profile]);
-            char topic[50];
-            snprintf(topic, sizeof(topic), MQTT_PREFIX "/commands/%s", commands[profile]);
-            mqtt->writeToTopic(topic, "");
-        }
-    #else
-        if (comfoair) {
-            Serial.printf("ControlManager: Sending CAN command: %s\n", commands[profile]);
-            comfoair->sendCommand(commands[profile]);
-        }
-    #endif
+    dispatchCommand(commands[profile]);
 }
 
 void ControlManager::sendAutoModeCommand() {
-    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
-        if (mqtt) {
-            Serial.println("ControlManager: Sending MQTT command: auto");
-            mqtt->writeToTopic(MQTT_PREFIX "/commands/auto", "");
-        }
-    #else
-        if (comfoair) {
-            Serial.println("ControlManager: Sending CAN command: auto");
-            comfoair->sendCommand("auto");
-        }
-    #endif
+    dispatchCommand("auto");
 }
 
 } // namespace comfoair
