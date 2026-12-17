@@ -104,10 +104,14 @@ WiFiClient wifiClient;
 
     Serial.print("Attempting MQTT connection...");
     wifiClient.stop();  // Ensure no stale socket remains from a dropped connection
-    String clientId = "ESP32Client-";
-    clientId += String(random(0xffff), HEX);
+    // Deterministic MAC-based clientId so a rebooted session cleanly replaces the old one
+    // without the broker firing the old session's LWT "offline" 30-45s later.
+    uint8_t mac[6];
+    ::WiFi.macAddress(mac);
+    char clientId[24];
+    snprintf(clientId, sizeof(clientId), "comfoair_%02x%02x%02x", mac[3], mac[4], mac[5]);
     const AppConfig& cfg = getAppConfig();
-    if (client.connect(clientId.c_str(), cfg.mqtt_user, cfg.mqtt_pass,
+    if (client.connect(clientId, cfg.mqtt_user, cfg.mqtt_pass,
                        MQTT_PREFIX "/status", 0, true, "offline")) {
       Serial.println("connected");
 #if !(defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE)
