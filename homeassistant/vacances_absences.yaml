@@ -122,24 +122,35 @@ automation:
                 entity_id: input_boolean.vmc_plage_vacances_active
                 state: "on"
     actions:
+      # Ne restaure que si la VMC est toujours arretee (vitesse 0 et pas en auto)
       - if:
           - condition: state
-            entity_id: input_text.vmc_etat_avant_absence
-            state: auto
+            entity_id: select.comfoair_q_mvhr_fan_speed
+            state: "0"
+          - condition: not
+            conditions:
+              - condition: state
+                entity_id: select.comfoair_q_mvhr_operating_mode
+                state: auto
         then:
-          - action: select.select_option
-            target:
-              entity_id: select.comfoair_q_mvhr_operating_mode
-            data:
-              option: auto
-        else:
-          - action: select.select_option
-            target:
-              entity_id: select.comfoair_q_mvhr_fan_speed
-            data:
-              option: >-
-                {{ states('input_text.vmc_etat_avant_absence').split(':')[1]
-                   if ':' in states('input_text.vmc_etat_avant_absence') else '2' }}
+          - if:
+              - condition: state
+                entity_id: input_text.vmc_etat_avant_absence
+                state: auto
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: select.comfoair_q_mvhr_operating_mode
+                data:
+                  option: auto
+            else:
+              - action: select.select_option
+                target:
+                  entity_id: select.comfoair_q_mvhr_fan_speed
+                data:
+                  option: >-
+                    {{ states('input_text.vmc_etat_avant_absence').split(':')[1]
+                       if ':' in states('input_text.vmc_etat_avant_absence') else '2' }}
       - if:
           - condition: trigger
             id: weekend_end

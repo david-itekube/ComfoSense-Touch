@@ -75,21 +75,56 @@ automation:
         event_data:
           entity_id: timer.vmc_pause_timer
     actions:
+      # Ne restaure que si la VMC est toujours en pause (vitesse 0 et pas en auto)
       - if:
           - condition: state
-            entity_id: input_text.vmc_etat_avant_pause
-            state: auto
+            entity_id: select.comfoair_q_mvhr_fan_speed
+            state: "0"
+          - condition: not
+            conditions:
+              - condition: state
+                entity_id: select.comfoair_q_mvhr_operating_mode
+                state: auto
         then:
-          - action: select.select_option
-            target:
-              entity_id: select.comfoair_q_mvhr_operating_mode
-            data:
-              option: auto
-        else:
-          - action: select.select_option
-            target:
-              entity_id: select.comfoair_q_mvhr_fan_speed
-            data:
-              option: >-
-                {{ states('input_text.vmc_etat_avant_pause').split(':')[1]
-                   if ':' in states('input_text.vmc_etat_avant_pause') else '2' }}
+          - if:
+              - condition: state
+                entity_id: input_text.vmc_etat_avant_pause
+                state: auto
+            then:
+              - action: select.select_option
+                target:
+                  entity_id: select.comfoair_q_mvhr_operating_mode
+                data:
+                  option: auto
+            else:
+              - action: select.select_option
+                target:
+                  entity_id: select.comfoair_q_mvhr_fan_speed
+                data:
+                  option: >-
+                    {{ states('input_text.vmc_etat_avant_pause').split(':')[1]
+                       if ':' in states('input_text.vmc_etat_avant_pause') else '2' }}
+
+  - id: vmc_priorite_panneau_manuel
+    alias: VMC - Priorité panneau manuel
+    description: Annule la pause HA si une action manuelle (panneau VMC ou autre) relance la VMC.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: select.comfoair_q_mvhr_fan_speed
+        from: "0"
+        to:
+          - "1"
+          - "2"
+          - "3"
+      - trigger: state
+        entity_id: select.comfoair_q_mvhr_operating_mode
+        to: auto
+    conditions:
+      - condition: state
+        entity_id: timer.vmc_pause_timer
+        state: active
+    actions:
+      - action: timer.cancel
+        target:
+          entity_id: timer.vmc_pause_timer
