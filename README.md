@@ -24,6 +24,7 @@ Latest changes on `main`:
 
 Tested builds: `pio test -e native`, `pio run -e esp32s3`, `pio run -e nanoc6`, `pio run -e nanoc6_nomatter`, `pio run -e nanoc6_rs485`. Hardware tested and functional on **M5Stack NanoC6** (`nanoc6` with Matter + MQTT and `nanoc6_nomatter` with MQTT + web OTA), as well as previously on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) and [Waveshare ESP32-S3-Touch Rev3/Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371).
 
+<img width="813" height="540" alt="image" src="https://github.com/user-attachments/assets/8c706295-ba6c-44d5-ae9a-f5bf3d4417ae" />
 
 
 ## Acknowledgements
