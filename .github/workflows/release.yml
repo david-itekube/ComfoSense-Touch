@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PlatformIO
+        run: pip install -U platformio
+
+      - name: Run native unit tests
+        run: pio test -e native
+
+      - name: Build all firmware targets (generic secrets_template.h)
+        run: |
+          pio run -e esp32s3 -e nanoc6 -e nanoc6_nomatter -e nanoc6_rs485
+          mkdir -p dist
+          cp .pio/build/esp32s3/firmware.bin dist/comfosense-esp32s3.bin
+          cp .pio/build/nanoc6/firmware.bin dist/comfosense-nanoc6-matter.bin
+          cp .pio/build/nanoc6_nomatter/firmware.bin dist/comfosense-nanoc6-mqtt-ota.bin
+          cp .pio/build/nanoc6_rs485/firmware.bin dist/comfosense-nanoc6-paul-novus-rs485.bin
+          cp README.md dist/README.md
+          cp README_PAUL_NOVUS.md dist/README_PAUL_NOVUS.md
+
+      - name: Determine prerelease flag
+        id: meta
+        run: |
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: README.md
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          files: |
+            dist/*.bin
+            dist/README.md
+            dist/README_PAUL_NOVUS.md
