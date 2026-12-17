@@ -10,10 +10,15 @@
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
 #include "../matter/matter_bridge.h"
 #endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+#include "../zigbee/zigbee_bridge.h"
+#else
 #include "../mqtt/mqtt.h"
+#include <WiFi.h>
+#endif
+
 #include "../config/validation.h"
 #include "../secrets_loader.h"
-#include <WiFi.h>
 
 #include "../serial_logger.h"
 #undef Serial
@@ -77,7 +82,9 @@ void printFrame2(CAN_FRAME *message)
     } \
   }); }
 
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
 extern comfoair::MQTT *mqtt;
+#endif
 char mqttTopicMsgBuf[64];
 char mqttTopicValBuf[32];
 char otherBuf[30];
@@ -94,6 +101,14 @@ static uint8_t lastPublishedCount = 0;
 static unsigned long lastHeartbeatTime = 0;
 static const unsigned long HEARTBEAT_INTERVAL_MS = 10000;  // Force-republish all values every 10s
 
+
+// Slow/medium-changing PDOs polled once 8s after boot, every 10 min, and on Refresh.
+// Last entry MUST remain PDOID 65 (fan_speed) for quick post-command poll.
+static const uint16_t kSlowPdos[] = {
+  192, 212, 66, 49, 67, 227, 117, 118, 119, 120, 128, 129, 130, 16,
+  216, 217, 218, 221, 274, 275, 276, 290, 291, 292, 294, 65
+};
+static const uint8_t kSlowPdoCount = sizeof(kSlowPdos) / sizeof(kSlowPdos[0]);
 
 namespace comfoair {
   ComfoAir::ComfoAir() : 
@@ -136,6 +151,12 @@ namespace comfoair {
   void ComfoAir::setMatterBridge(MatterBridge* bridge) {
     matterBridge = bridge;
     Serial.println("ComfoAir: MatterBridge linked");
+  }
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+  void ComfoAir::setZigbeeBridge(ZigbeeBridge* bridge) {
+    zigbeeBridge = bridge;
+    Serial.println("ComfoAir: ZigbeeBridge linked");
   }
 #endif
   // ============================================================================
@@ -303,6 +324,7 @@ namespace comfoair {
       Serial.println("=== CAN Bus Ready ===\n");
       
       // Subscribe to MQTT commands (only if MQTT is enabled)
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
       if (mqtt) {
           // Subscribe to MQTT commands
           subscribe("ventilation_level_0");
@@ -333,7 +355,7 @@ namespace comfoair {
               return false;
             }
             uint8_t requested_speed = _2[0] - '0';
-            sprintf(otherBuf, "ventilation_level_%d", requested_speed);
+            snprintf(otherBuf, sizeof(otherBuf), "ventilation_level_%d", requested_speed);
             Serial.print("Received: ");
             Serial.println(_1);
             Serial.println(otherBuf);
@@ -354,7 +376,7 @@ namespace comfoair {
               this->last_fan_speed_command_time = now;
               bool ok = this->comfoMessage.sendCommand(otherBuf);
               if (ok && slow_data_step == 0) {
-                slow_data_step = 15; // Last entry in kSlowPdos[] = PDOID 65 (fan_speed)
+                slow_data_step = kSlowPdoCount; // Last entry in kSlowPdos[] = PDOID 65 (fan_speed)
                 last_slow_data_step_time = now + 1500; // 1.5s + 0.5s = 2s delay
               }
               return ok;
@@ -419,6 +441,7 @@ namespace comfoair {
       } else {
         Serial.println(" MQTT disabled - skipping subscriptions");
       }
+#endif
       
       // Slow-changing data will be requested non-blocking after 8 seconds
       // (handled by state machine in loop())
@@ -452,12 +475,8 @@ namespace comfoair {
       }
 
       // Non-blocking slow data requests: one request every 500ms via state machine
-      // Last entry (index 14 -> step 15) is PDOID 65 (fan_speed) for quick post-command poll
+      // Last entry is PDOID 65 (fan_speed) for quick post-command poll
       {
-        static const uint16_t kSlowPdos[] = {
-          192, 212, 66, 49, 67, 227, 117, 118, 129, 130, 16, 216, 217, 218, 65
-        };
-        static const uint8_t kSlowPdoCount = sizeof(kSlowPdos) / sizeof(kSlowPdos[0]);
         unsigned long now_ms = millis();
         if (slow_data_step > 0) {
           // State machine in progress — send next request after 500ms gap
@@ -488,12 +507,16 @@ namespace comfoair {
         can_rx_count++;
         unsigned long now_rx = millis();
         last_can_rx_ms = now_rx;
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
         if (mqtt && mqtt->isConnected() &&
             (!can_bus_online || now_rx - last_bus_heartbeat_ms >= 30000)) {
           can_bus_online = true;
           last_bus_heartbeat_ms = now_rx;
           mqtt->writeToTopic(MQTT_PREFIX "/bus", "online", true);
         }
+#else
+        can_bus_online = true;
+#endif
 
         // Report CAN RX rate every 10 seconds
         if (millis() - last_can_rx_report >= 10000) {
@@ -560,6 +583,7 @@ namespace comfoair {
           // Uses fixed arrays (zero heap allocation) to avoid ESP32 malloc fragmentation
           // that was causing TWAI RX queue overflow and dropped CAN frames.
           // Heartbeat: reset count every 10s to force-republish ALL values.
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
           if (mqtt) {
             unsigned long now_pub = millis();
             if (now_pub - lastHeartbeatTime >= HEARTBEAT_INTERVAL_MS) {
@@ -605,6 +629,7 @@ namespace comfoair {
               mqtt->writeToTopic(mqttTopicMsgBuf, mqttTopicValBuf, retain);
             }
           }
+#endif
           // âœ… DEBUG: Check routing logic
          // Serial.println("  â†’ Checking sensor data routing...");
           
@@ -619,6 +644,9 @@ namespace comfoair {
           } else if (strcmp(decoded_name, "outdoor_air_temp") == 0) {
             telemetry.outdoor_temp = (float)atof(decoded_val);
             telemetry.has_outdoor_temp = true;
+          } else if (strcmp(decoded_name, "supply_air_temp") == 0 || strcmp(decoded_name, "post_heater_temp_after") == 0) {
+            telemetry.supply_temp = (float)atof(decoded_val);
+            telemetry.has_supply_temp = true;
           } else if (strcmp(decoded_name, "exhaust_air_temp") == 0) {
             telemetry.exhaust_temp = (float)atof(decoded_val);
             telemetry.has_exhaust_temp = true;
@@ -628,6 +656,30 @@ namespace comfoair {
           } else if (strcmp(decoded_name, "outdoor_air_humidity") == 0) {
             telemetry.outdoor_hum = (float)atof(decoded_val);
             telemetry.has_outdoor_hum = true;
+          } else if (strcmp(decoded_name, "supply_air_humidity") == 0) {
+            telemetry.supply_hum = (float)atof(decoded_val);
+            telemetry.has_supply_hum = true;
+          } else if (strcmp(decoded_name, "exhaust_air_humidity") == 0) {
+            telemetry.exhaust_hum = (float)atof(decoded_val);
+            telemetry.has_exhaust_hum = true;
+          } else if (strcmp(decoded_name, "supply_fan_flow") == 0) {
+            telemetry.supply_flow = atoi(decoded_val);
+            telemetry.has_supply_flow = true;
+          } else if (strcmp(decoded_name, "exhaust_fan_flow") == 0) {
+            telemetry.exhaust_flow = atoi(decoded_val);
+            telemetry.has_exhaust_flow = true;
+          } else if (strcmp(decoded_name, "power_consumption_current") == 0) {
+            telemetry.power_w = atoi(decoded_val);
+            telemetry.has_power_w = true;
+          } else if (strcmp(decoded_name, "target_temp") == 0) {
+            telemetry.target_temp = (float)atof(decoded_val);
+            telemetry.has_target_temp = true;
+          } else if (strcmp(decoded_name, "operating_mode") == 0) {
+            snprintf(telemetry.operating_mode, sizeof(telemetry.operating_mode), "%s", decoded_val);
+          } else if (strcmp(decoded_name, "bypass_activation_mode") == 0) {
+            snprintf(telemetry.bypass_mode, sizeof(telemetry.bypass_mode), "%s", decoded_val);
+          } else if (strcmp(decoded_name, "temp_profile") == 0) {
+            snprintf(telemetry.temp_profile, sizeof(telemetry.temp_profile), "%s", decoded_val);
           } else if (strcmp(decoded_name, "bypass_state") == 0) {
             telemetry.bypass_state = atoi(decoded_val);
             telemetry.has_bypass = true;
@@ -664,17 +716,24 @@ namespace comfoair {
             if (computeHeatRecoveryEfficiency(telemetry.extract_temp, telemetry.outdoor_temp, telemetry.exhaust_temp, eta)) {
               telemetry.heat_recovery_eff = eta;
               telemetry.has_efficiency = true;
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
               if (mqtt && mqtt->isConnected()) {
                 char etaBuf[16];
                 snprintf(etaBuf, sizeof(etaBuf), "%.1f", eta);
                 mqtt->writeToTopic(MQTT_PREFIX "/heat_recovery_efficiency", etaBuf, false);
               }
+#endif
             }
           }
 
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
           if (matterBridge) {
             matterBridge->onCanValue(decoded_name, decoded_val);
+          }
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+          if (zigbeeBridge) {
+            zigbeeBridge->onCanValue(decoded_name, decoded_val);
           }
 #endif
 
@@ -786,6 +845,7 @@ namespace comfoair {
         }
       }
 
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
       // Mark CAN bus offline in HA if no frame received for 60 seconds
       if (can_bus_online && mqtt && mqtt->isConnected() &&
           (millis() - last_can_rx_ms > 60000)) {
@@ -807,6 +867,11 @@ namespace comfoair {
         snprintf(diagBuf, sizeof(diagBuf), "%lu", (unsigned long)CAN0.getBusOffCount());
         mqtt->writeToTopic(MQTT_PREFIX "/can_bus_off_count", diagBuf, false);
       }
+#else
+      if (can_bus_online && (millis() - last_can_rx_ms > 60000)) {
+        can_bus_online = false;
+      }
+#endif
     #endif
   }
 

@@ -217,6 +217,16 @@ void test_mqtt_and_config_validation(void) {
     TEST_ASSERT_TRUE(comfoair::isValidConfigString("homeassistant.local"));
     TEST_ASSERT_FALSE(comfoair::isValidConfigString("bad\"host"));
     TEST_ASSERT_FALSE(comfoair::isValidConfigString("bad\\user"));
+    TEST_ASSERT_FALSE(comfoair::isValidConfigString("bad\nhost"));
+    TEST_ASSERT_FALSE(comfoair::isValidConfigString("bad\rhost"));
+    int parsed = -1;
+    TEST_ASSERT_TRUE(comfoair::parseStrictInt("1883", parsed));
+    TEST_ASSERT_EQUAL_INT(1883, parsed);
+    TEST_ASSERT_TRUE(comfoair::parseStrictInt("0", parsed));
+    TEST_ASSERT_EQUAL_INT(0, parsed);
+    TEST_ASSERT_FALSE(comfoair::parseStrictInt("", parsed));
+    TEST_ASSERT_FALSE(comfoair::parseStrictInt("abc", parsed));
+    TEST_ASSERT_FALSE(comfoair::parseStrictInt("12abc", parsed));
     TEST_ASSERT_TRUE(comfoair::isValidCanPins(2, 1));
     TEST_ASSERT_FALSE(comfoair::isValidCanPins(2, 2));
     TEST_ASSERT_FALSE(comfoair::isValidCanPins(-1, 1));

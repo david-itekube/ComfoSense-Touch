@@ -2,7 +2,9 @@
 #define COMFOMESSAGE_H
 
 #include <inttypes.h>
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
 #include <PubSubClient.h>
+#endif
 #include <map>
 #include "twai_wrapper.h"  // Changed from esp32_can.h
 #include <vector>      

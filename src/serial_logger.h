@@ -2,7 +2,9 @@
 #define SERIAL_LOGGER_H
 
 #include <Arduino.h>
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
 #include "ota/ota.h"
+#endif
 
 // Custom Print wrapper that logs everything to both Serial and OTA buffer
 class SerialLogger : public Print {
@@ -29,7 +31,9 @@ class SerialLogger : public Print {
         // Line complete - add to OTA log
         if (linePos > 0) {
           currentLine[linePos] = '\0';  // Null terminate
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
           comfoair::OTA::addLog(currentLine);
+#endif
           linePos = 0;
         }
       } else if (c != '\r') {  // Ignore carriage returns
@@ -52,7 +56,9 @@ class SerialLogger : public Print {
         if (c == '\n') {
           if (linePos > 0) {
             currentLine[linePos] = '\0';  // Null terminate
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
             comfoair::OTA::addLog(currentLine);
+#endif
             linePos = 0;
           }
         } else if (c != '\r') {

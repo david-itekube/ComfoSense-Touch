@@ -67,6 +67,8 @@ void PaulNovusRS485::publishDecoded(const uint8_t* frame, size_t len) {
   char val[24];
   switch (d.type) {
     case NOVUS_FRAME_TEMPS:
+      telemetry.supply_temp = d.supply_temp;
+      telemetry.has_supply_temp = true;
       telemetry.outdoor_temp = d.outdoor_temp;
       telemetry.has_outdoor_temp = true;
       telemetry.extract_temp = d.extract_temp;

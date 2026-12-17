@@ -19,7 +19,9 @@
 #include "secrets_loader.h"  // CRITICAL: Must include for MQTT_ENABLED and NTM_* defines
 
 // Your app modules
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
 #include "wifi/wifi.h"
+#endif
 #include "comfoair/comfoair.h"
 #if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
 #include "comfoair/paul_novus_rs485.h"
@@ -31,10 +33,15 @@
 #include "comfoair/error_data.h"
 #include "screen/screen_manager.h"
 #endif
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
 #include "mqtt/mqtt.h"
 #include "ota/ota.h"
+#endif
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
 #include "matter/matter_bridge.h"
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+#include "zigbee/zigbee_bridge.h"
 #endif
 
 #ifndef HEADLESS_BRIDGE
@@ -88,11 +95,16 @@ comfoair::ComfoAir *comfo = nullptr;
 #if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
 comfoair::PaulNovusRS485 paulNovusRs485;
 #endif
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
 comfoair::WiFi *wifi = nullptr;
 comfoair::MQTT *mqtt = nullptr;
 comfoair::OTA *ota = nullptr;
+#endif
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
 comfoair::MatterBridge *matterBridge = nullptr;
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+comfoair::ZigbeeBridge *zigbeeBridge = nullptr;
 #endif
 #ifndef HEADLESS_BRIDGE
 comfoair::TimeManager *timeMgr = nullptr;
@@ -477,7 +489,7 @@ void setup() {
     digitalWrite(RGB_LED_PWR_PIN, LOW);
   }
 #endif
-#if defined(HEADLESS_BRIDGE) && !(defined(MATTER_ENABLED) && MATTER_ENABLED)
+#if defined(HEADLESS_BRIDGE) && !(defined(MATTER_ENABLED) && MATTER_ENABLED) && !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
   pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
 #endif
 
@@ -812,12 +824,19 @@ void setup() {
   
   // Create subsystem instances
   comfo = new comfoair::ComfoAir();
+#if !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
   wifi = new comfoair::WiFi();
   ota = new comfoair::OTA();
+#endif
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
   matterBridge = new comfoair::MatterBridge();
   comfo->setMatterBridge(matterBridge);
   matterBridge->setComfoAir(comfo);
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+  zigbeeBridge = new comfoair::ZigbeeBridge();
+  comfo->setZigbeeBridge(zigbeeBridge);
+  zigbeeBridge->setComfoAir(comfo);
 #endif
 #ifndef HEADLESS_BRIDGE
   timeMgr = new comfoair::TimeManager();
@@ -829,7 +848,7 @@ void setup() {
 #endif
   
   // Initialize MQTT if enabled
-  #if MQTT_ENABLED
+  #if MQTT_ENABLED && !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
     mqtt = new comfoair::MQTT();
   #endif
   
@@ -891,7 +910,14 @@ void setup() {
   }
 #endif // !HEADLESS_BRIDGE
   
-  // Start WiFi connection (non-blocking, max 20 sec)
+  // Start WiFi connection (non-blocking, max 20 sec) — skipped in pure Zigbee mode
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+  Serial.println("\n📡 STARTING ZIGBEE BRIDGE (Wi-Fi/MQTT/OTA disabled)");
+  if (zigbeeBridge) {
+    zigbeeBridge->setup();
+  }
+  comfo->setup();
+#else
   Serial.println("\n📡 STARTING WIFI CONNECTION");
   #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
     Serial.println("   Mode: REMOTE_CLIENT_MODE (Bridge)");
@@ -1067,6 +1093,7 @@ void setup() {
       comfo->setup();
     #endif
   }
+#endif // !ZIGBEE_ENABLED
 
   Serial.println("\n=== System Ready ===");
   Serial.printf("Free heap: %d KB\n", ESP.getFreeHeap() / 1024);
@@ -1186,6 +1213,9 @@ void loop() {
 #endif // !HEADLESS_BRIDGE
   
   // ✅ PRIORITY 6: Network services (lower priority)
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+  if (zigbeeBridge) zigbeeBridge->loop();
+#else
   if (wifi) wifi->loop();
   
   // Only process network services if WiFi is connected
@@ -1203,6 +1233,7 @@ void loop() {
     if (timeMgr) timeMgr->loop();
 #endif
   }
+#endif // !ZIGBEE_ENABLED
 
 #if defined(HEADLESS_BRIDGE) && defined(RGB_LED_PIN)
   // Non-blocking RGB status LED update every 250 ms
@@ -1221,6 +1252,15 @@ void loop() {
     }
     last_led_ms = millis();
     bool blink_on = ((last_led_ms / 250) % 2) == 0;
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+    if (!zigbeeBridge || !zigbeeBridge->isConnected()) {
+      rgbLedWrite(RGB_LED_PIN, 0, 0, blink_on ? 32 : 0);          // Blue blink: Zigbee joining
+    } else if (!comfo || !comfo->hasReceivedCAN()) {
+      rgbLedWrite(RGB_LED_PIN, 0, 16, 16);                        // Cyan: waiting for CAN
+    } else {
+      rgbLedWrite(RGB_LED_PIN, 0, 12, 0);                         // Dim green: all OK
+    }
+#else
     if (!wifi || !wifi->isConnected()) {
       rgbLedWrite(RGB_LED_PIN, blink_on ? 32 : 0, 0, 0);          // Red blink: no Wi-Fi
     } else if (!mqtt || !mqtt->isConnected()) {
@@ -1234,10 +1274,11 @@ void loop() {
     } else {
       rgbLedWrite(RGB_LED_PIN, 0, 12, 0);                         // Dim green: all OK
     }
+#endif // !ZIGBEE_ENABLED
   }
 #endif
 
-#if defined(HEADLESS_BRIDGE) && !(defined(MATTER_ENABLED) && MATTER_ENABLED)
+#if defined(HEADLESS_BRIDGE) && !(defined(MATTER_ENABLED) && MATTER_ENABLED) && !(defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED)
   // Hold BOOT button 3s to reopen WiFiManager config portal (when Matter is disabled)
   static unsigned long boot_press_start = 0;
   if (digitalRead(BOOT_BUTTON_PIN) == LOW) {

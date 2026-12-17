@@ -45,8 +45,18 @@ inline const char* parseSetMode(const uint8_t* payload, int len) {
 inline bool isValidConfigString(const char* s) {
   if (!s) return false;
   for (const char* p = s; *p; ++p) {
-    if (*p == '"' || *p == '\\') return false;
+    unsigned char c = (unsigned char)*p;
+    if (c < 0x20 || c == 0x7F || c == '"' || c == '\\') return false;
   }
+  return true;
+}
+
+inline bool parseStrictInt(const char* s, int& outVal) {
+  if (!s || *s == '\0') return false;
+  char* endptr = nullptr;
+  long v = strtol(s, &endptr, 10);
+  if (endptr == s || *endptr != '\0' || v < -2147483647L || v > 2147483647L) return false;
+  outVal = (int)v;
   return true;
 }
 

@@ -12,28 +12,48 @@ namespace comfoair {
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
   class MatterBridge;
 #endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+  class ZigbeeBridge;
+#endif
 }
 
 namespace comfoair {
   struct ComfoTelemetry {
     bool has_extract_temp = false;
     bool has_outdoor_temp = false;
+    bool has_supply_temp = false;
     bool has_exhaust_temp = false;
     bool has_extract_hum = false;
     bool has_outdoor_hum = false;
+    bool has_supply_hum = false;
+    bool has_exhaust_hum = false;
+    bool has_supply_flow = false;
+    bool has_exhaust_flow = false;
+    bool has_power_w = false;
+    bool has_target_temp = false;
     bool has_fan_speed = false;
     bool has_bypass = false;
     bool has_filter = false;
     bool has_efficiency = false;
     float extract_temp = 0.0f;
     float outdoor_temp = 0.0f;
+    float supply_temp = 0.0f;
     float exhaust_temp = 0.0f;
     float extract_hum = 0.0f;
     float outdoor_hum = 0.0f;
+    float supply_hum = 0.0f;
+    float exhaust_hum = 0.0f;
+    int supply_flow = 0;
+    int exhaust_flow = 0;
+    int power_w = 0;
+    float target_temp = 0.0f;
     int fan_speed = 0;
     int bypass_state = 0;
     int filter_days = 0;
     float heat_recovery_eff = 0.0f;
+    char operating_mode[12] = "--";
+    char bypass_mode[16] = "--";
+    char temp_profile[12] = "--";
     uint16_t alerts_mask = 0; // bitmask of active VMC errors/alarms
   };
 
@@ -49,6 +69,9 @@ namespace comfoair {
       void setErrorDataManager(ErrorDataManager* manager);  // ← NEW
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
       void setMatterBridge(MatterBridge* bridge);
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+      void setZigbeeBridge(ZigbeeBridge* bridge);
 #endif
       
       // Send CAN command
@@ -86,6 +109,9 @@ namespace comfoair {
       ErrorDataManager* errorManager;  // ← NEW
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
       MatterBridge* matterBridge = nullptr;
+#endif
+#if defined(ZIGBEE_ENABLED) && ZIGBEE_ENABLED
+      ZigbeeBridge* zigbeeBridge = nullptr;
 #endif
       
       // Echo detection: ignore MQTT commands matching CAN-confirmed speed

@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        env: [ esp32s3, nanoc6, nanoc6_nomatter ]
+        env: [ esp32s3, nanoc6, nanoc6_nomatter, nanoc6_rs485, nanoc6_zigbee ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

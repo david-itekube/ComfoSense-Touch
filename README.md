@@ -125,6 +125,10 @@ pio run -t upload -e nanoc6_nomatter
 pio run -e nanoc6_rs485
 pio run -t upload -e nanoc6_rs485
 
+# M5Stack NanoC6 pure Zigbee CAN bridge (no Wi-Fi/MQTT/OTA; hold BOOT 5s to factory reset)
+pio run -e nanoc6_zigbee
+pio run -t upload -e nanoc6_zigbee
+
 # Serial monitor
 pio device monitor -e nanoc6 -b 115200
 ```

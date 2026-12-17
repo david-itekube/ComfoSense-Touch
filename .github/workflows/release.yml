@@ -26,12 +26,13 @@ jobs:
 
       - name: Build all firmware targets (generic secrets_template.h)
         run: |
-          pio run -e esp32s3 -e nanoc6 -e nanoc6_nomatter -e nanoc6_rs485
+          pio run -e esp32s3 -e nanoc6 -e nanoc6_nomatter -e nanoc6_rs485 -e nanoc6_zigbee
           mkdir -p dist
           cp .pio/build/esp32s3/firmware.bin dist/comfosense-esp32s3.bin
           cp .pio/build/nanoc6/firmware.bin dist/comfosense-nanoc6-matter.bin
           cp .pio/build/nanoc6_nomatter/firmware.bin dist/comfosense-nanoc6-mqtt-ota.bin
           cp .pio/build/nanoc6_rs485/firmware.bin dist/comfosense-nanoc6-paul-novus-rs485.bin
+          cp .pio/build/nanoc6_zigbee/firmware.bin dist/comfosense-nanoc6-zigbee.bin
           cp README.md dist/README.md
           cp README_PAUL_NOVUS.md dist/README_PAUL_NOVUS.md
 

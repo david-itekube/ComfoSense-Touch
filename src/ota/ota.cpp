@@ -68,7 +68,7 @@ void OTA::addLog(const char* message) {
  * Server Index Page with Serial Logs
  */
 
-const char* serverIndex =
+static const char serverIndex[] =
 "<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>"
 "<meta name='viewport' content='width=device-width,initial-scale=1'>"
 "<title>ComfoSense-Touch</title><style>"
@@ -97,6 +97,16 @@ const char* serverIndex =
 ".code-box{background:#061726;border:1px solid var(--border);border-radius:8px;padding:8px 14px;font-family:monospace;font-size:16px;letter-spacing:.12em;color:var(--accent)}"
 ".pbar{height:8px;background:#061726;border-radius:999px;overflow:hidden;border:1px solid var(--border);margin-top:10px}"
 ".pfill{height:100%;width:0;background:linear-gradient(90deg,var(--accent),#22d3ee);transition:width .2s}"
+".kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0}"
+".kpi{background:#061726;border:1px solid var(--border);border-radius:10px;padding:10px 12px}"
+".kpi small{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}"
+".kpi b{font-size:16px;color:var(--txt)}"
+".ctl-grp{margin-top:12px}.ctl-lbl{font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em}"
+".btn-act{background:var(--accent)!important;color:#031826!important;border-color:var(--accent)!important}"
+".vmc-svg{width:100%;max-width:740px;display:block;margin:10px auto 6px;background:#061726;border:1px solid var(--border);border-radius:12px}"
+".flow-sup{stroke:#38bdf8;stroke-width:3;fill:none;stroke-dasharray:8 6;animation:svf var(--sd,1.2s) linear infinite}"
+".flow-exh{stroke:#fb923c;stroke-width:3;fill:none;stroke-dasharray:8 6;animation:svf var(--ed,1.2s) linear infinite}"
+"@keyframes svf{to{stroke-dashoffset:-28}}"
 "#logs{background:#030c14;border:1px solid var(--border);color:#7ef2a6;padding:12px;height:300px;overflow-y:auto;border-radius:10px;font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap}"
 "@media(max-width:520px){.row2{grid-template-columns:1fr}header{padding:14px 16px}}"
 "</style></head><body>"
@@ -112,6 +122,55 @@ const char* serverIndex =
 "<span class='badge' id='st_busoff'>BUS_OFF: 0</span></div>"
 "<div id='st_vals' style='font-size:13px;color:var(--muted);line-height:1.6' data-i18n='loading'>Chargement...</div>"
 "<div id='st_alerts' style='font-size:13px;margin-top:8px;color:#4ade80' data-i18n='no_alerts'>Aucune alerte VMC</div></section>"
+"<section class='card wide'><h2><span data-i18n='dash_title'>Tableau de bord &amp; Pilotage VMC</span><span class='status' id='cmd_st'></span></h2>"
+"<svg class='vmc-svg' id='vmc_svg' viewBox='0 0 680 185' xmlns='http://www.w3.org/2000/svg'>"
+"<defs>"
+"<marker id='ab' markerWidth='6' markerHeight='6' refX='5' refY='3' orient='auto'><path d='M0,0 L6,3 L0,6 Z' fill='#38bdf8'/></marker>"
+"<marker id='ao' markerWidth='6' markerHeight='6' refX='5' refY='3' orient='auto'><path d='M0,0 L6,3 L0,6 Z' fill='#fb923c'/></marker>"
+"</defs>"
+"<rect x='265' y='32' width='150' height='120' rx='12' fill='#0b2236' stroke='#153854' stroke-width='2'/>"
+"<path d='M285,55 L395,130 M395,55 L285,130' stroke='#153854' stroke-width='1.5'/>"
+"<text x='340' y='74' text-anchor='middle' fill='#00aeef' font-size='18' font-weight='700' id='sv_eff'>--%</text>"
+"<text x='340' y='96' text-anchor='middle' fill='#e8f1f8' font-size='12' id='sv_flw'>-- / -- m3/h</text>"
+"<text x='340' y='116' text-anchor='middle' fill='#8aa6bd' font-size='11' id='sv_byp'>Bypass --%</text>"
+"<path class='flow-sup' d='M20,52 L258,52' marker-end='url(#ab)'/>"
+"<path class='flow-sup' d='M422,132 L660,132' marker-end='url(#ab)'/>"
+"<path class='flow-exh' d='M660,52 L422,52' marker-end='url(#ao)'/>"
+"<path class='flow-exh' d='M258,132 L20,132' marker-end='url(#ao)'/>"
+"<text x='24' y='38' fill='#38bdf8' font-size='12' font-weight='600' id='sv_out'>--</text>"
+"<text x='24' y='158' fill='#8aa6bd' font-size='12' font-weight='600' id='sv_exh'>--</text>"
+"<text x='656' y='38' text-anchor='end' fill='#fb923c' font-size='12' font-weight='600' id='sv_ext'>--</text>"
+"<text x='656' y='158' text-anchor='end' fill='#4ade80' font-size='12' font-weight='600' id='sv_sup'>--</text>"
+"</svg>"
+"<div class='kgrid'>"
+"<div class='kpi'><small data-i18n='air_out'>Air exterieur</small><b id='k_out'>--</b></div>"
+"<div class='kpi'><small data-i18n='air_sup'>Air souffle</small><b id='k_sup'>--</b></div>"
+"<div class='kpi'><small data-i18n='air_ext'>Air extrait</small><b id='k_ext'>--</b></div>"
+"<div class='kpi'><small data-i18n='air_exh'>Air rejete</small><b id='k_exh'>--</b></div>"
+"<div class='kpi'><small data-i18n='eff'>Rendement</small><b id='k_eff'>--</b></div>"
+"<div class='kpi'><small data-i18n='pwr'>Puissance</small><b id='k_pwr'>--</b></div>"
+"<div class='kpi'><small data-i18n='flows'>Debits S/E</small><b id='k_flw'>--</b></div>"
+"<div class='kpi'><small data-i18n='byp_tgt'>Bypass / Consigne</small><b id='k_byp'>--</b></div>"
+"</div>"
+"<div class='ctl-grp'><div class='ctl-lbl' data-i18n='ctl_fan'>Ventilation &amp; Modes</div><div class='actions'>"
+"<button class='btn-sec' id='b_s0' onclick=\"sendCmd('ventilation_level_0')\">0</button>"
+"<button class='btn-sec' id='b_s1' onclick=\"sendCmd('ventilation_level_1')\">1</button>"
+"<button class='btn-sec' id='b_s2' onclick=\"sendCmd('ventilation_level_2')\">2</button>"
+"<button class='btn-sec' id='b_s3' onclick=\"sendCmd('ventilation_level_3')\">3</button>"
+"<button class='btn-sec' id='b_auto' onclick=\"sendCmd('auto')\">Auto</button>"
+"<button class='btn-sec' onclick=\"sendCmd('ventilation_boost_10m')\">Boost 10m</button>"
+"<button class='btn-sec' onclick=\"sendCmd('ventilation_boost_30m')\">Boost 30m</button>"
+"<button class='btn-sec' onclick=\"sendCmd('ventilation_boost_stop')\" data-i18n='b_stop'>Stop Boost</button>"
+"</div></div>"
+"<div class='ctl-grp'><div class='ctl-lbl' data-i18n='ctl_byp'>Bypass &amp; Profil thermique</div><div class='actions'>"
+"<button class='btn-sec' id='b_ba' onclick=\"sendCmd('bypass_auto')\" data-i18n='byp_a'>Bypass Auto</button>"
+"<button class='btn-sec' id='b_bo' onclick=\"sendCmd('bypass_activate_1h')\" data-i18n='byp_o'>Ouvrir 1h</button>"
+"<button class='btn-sec' id='b_bc' onclick=\"sendCmd('bypass_deactivate_1h')\" data-i18n='byp_c'>Fermer 1h</button>"
+"<button class='btn-sec' id='b_tn' onclick=\"sendCmd('temp_profile_normal')\" data-i18n='tp_n'>Normal</button>"
+"<button class='btn-sec' id='b_tc' onclick=\"sendCmd('temp_profile_cool')\" data-i18n='tp_c'>Froid</button>"
+"<button class='btn-sec' id='b_tw' onclick=\"sendCmd('temp_profile_warm')\" data-i18n='tp_w'>Chaud</button>"
+"<button class='btn-primary' onclick=\"sendCmd('refresh')\" data-i18n='refresh'>Actualiser</button>"
+"</div></div></section>"
 "<section class='card'><h2 data-i18n='cfg_title'>Configuration MQTT &amp; CAN</h2>"
 "<form id='cfg_form'>"
 "<div class='row2'><div class='field'><label data-i18n='mqtt_host'>Serveur MQTT (IP / Host)</label><input type='text' id='mqtt_host' name='mqtt_host'></div>"
@@ -157,12 +216,12 @@ const char* serverIndex =
 "<button class='btn-sec' onclick='clearLogs()' data-i18n='clear'>Effacer</button></div></section>"
 "</main><script>"
 "var I18N={"
-"fr:{sub:'Passerelle CAN · MQTT · Matter',srv_ok:'Serveur OK',st_title:'Statut temps reel',loading:'Chargement...',no_alerts:'Aucune alerte VMC',cfg_title:'Configuration MQTT & CAN',mqtt_host:'Serveur MQTT (IP / Host)',mqtt_port:'Port MQTT',mqtt_user:'Utilisateur MQTT',mqtt_pass:'Mot de passe MQTT',pass_ph:'Laisser vide = inchange',listen_only:'Mode ecoute CAN (Listen-Only)',wait_can:'En attente CAN',can_rx_ok:'Trames CAN recues (OK)',save:'Enregistrer',restart:'Redemarrer',matter_title:'Appairage Matter',m_code_lbl:'Code de configuration manuel',refresh:'Actualiser',m_reset:'Reinitialiser Matter',ota_title:'Mise a jour Firmware (OTA)',ota_btn:'Installer le firmware',waiting:'En attente',restart_dev:'Redemarrer l appareil',led_off_btn:'Couper la LED',led_on_btn:'Allumer la LED',sys_title:'Systeme',ota_off:'Mise a jour OTA desactivee sur ce modele (flash 4 Mo).',logs_title:'Journaux serie',logs_sub:'300 derniers messages',clear:'Effacer',m_pair:'Matter: Appairage',m_pair_btn:'Lancer l appairage',m_closed:'Fenetre fermee',m_open:'Appairage ouvert',m_ok:'Matter OK',restarting:'Redemarrage en cours...',saved_reboot:' - redemarrer pour appliquer',confirm_mode:'Changer le mode CAN vers ',confirm_reboot:'Redemarrer l appareil ?',confirm_mreset:'Reinitialiser l appairage Matter ?',speed:'Vitesse',temp:'T ext/int',hum:'HR ext/int',bypass:'Bypass',filter:'Filtre',eff:'Rendement',alerts:'Alertes VMC',frames:'trames',status:'Statut'},"
-"en:{sub:'CAN · MQTT · Matter Bridge',srv_ok:'Server OK',st_title:'Live Status',loading:'Loading...',no_alerts:'No MVHR alerts',cfg_title:'MQTT & CAN Configuration',mqtt_host:'MQTT Host (IP / Host)',mqtt_port:'MQTT Port',mqtt_user:'MQTT User',mqtt_pass:'MQTT Password',pass_ph:'Leave blank = unchanged',listen_only:'CAN Listen-Only Mode',wait_can:'Waiting for CAN',can_rx_ok:'CAN frames received (OK)',save:'Save',restart:'Restart',matter_title:'Matter Pairing',m_code_lbl:'Manual pairing code',refresh:'Refresh',m_reset:'Reset Matter',ota_title:'Firmware Update (OTA)',ota_btn:'Install Firmware',waiting:'Waiting',restart_dev:'Restart Device',led_off_btn:'Turn LED Off',led_on_btn:'Turn LED On',sys_title:'System',ota_off:'OTA update disabled on this model (4 MB flash).',logs_title:'Serial Logs',logs_sub:'Last 300 messages',clear:'Clear',m_pair:'Matter: Pairing',m_pair_btn:'Start Pairing',m_closed:'Window closed',m_open:'Pairing open',m_ok:'Matter OK',restarting:'Restarting...',saved_reboot:' - restart to apply',confirm_mode:'Switch CAN mode to ',confirm_reboot:'Restart device?',confirm_mreset:'Reset Matter pairing?',speed:'Speed',temp:'Outdoor/Extract T',hum:'Outdoor/Extract RH',bypass:'Bypass',filter:'Filter',eff:'Efficiency',alerts:'MVHR Alerts',frames:'frames',status:'Status'},"
-"nl:{sub:'CAN · MQTT · Matter Bridge',srv_ok:'Server OK',st_title:'Livestatus',loading:'Laden...',no_alerts:'Geen WTW-meldingen',cfg_title:'MQTT & CAN Configuratie',mqtt_host:'MQTT Host (IP / Host)',mqtt_port:'MQTT Poort',mqtt_user:'MQTT Gebruiker',mqtt_pass:'MQTT Wachtwoord',pass_ph:'Leeg = ongewijzigd',listen_only:'CAN Alleen-luisteren (Listen-Only)',wait_can:'Wachten op CAN',can_rx_ok:'CAN-frames ontvangen (OK)',save:'Opslaan',restart:'Herstarten',matter_title:'Matter Koppeling',m_code_lbl:'Handmatige koppelcode',refresh:'Vernieuwen',m_reset:'Matter resetten',ota_title:'Firmware-update (OTA)',ota_btn:'Firmware installeren',waiting:'Wachten',restart_dev:'Apparaat herstarten',led_off_btn:'LED uitschakelen',led_on_btn:'LED inschakelen',sys_title:'Systeem',ota_off:'OTA uitgeschakeld op dit model (4 MB flash).',logs_title:'Seriële logs',logs_sub:'Laatste 300 berichten',clear:'Wissen',m_pair:'Matter: Koppelen',m_pair_btn:'Koppelen starten',m_closed:'Venster gesloten',m_open:'Koppelen open',m_ok:'Matter OK',restarting:'Herstarten...',saved_reboot:' - herstart om toe te passen',confirm_mode:'CAN-modus wijzigen naar ',confirm_reboot:'Apparaat herstarten?',confirm_mreset:'Matter-koppeling resetten?',speed:'Stand',temp:'Buiten/Afvoer T',hum:'Buiten/Afvoer RV',bypass:'Bypass',filter:'Filter',eff:'Rendement',alerts:'WTW-meldingen',frames:'frames',status:'Status'},"
-"de:{sub:'CAN · MQTT · Matter Bridge',srv_ok:'Servidor OK',st_title:'Echtzeitstatus',loading:'Wird geladen...',no_alerts:'Keine KWL-Alarme',cfg_title:'MQTT & CAN Konfiguration',mqtt_host:'MQTT Host (IP / Host)',mqtt_port:'MQTT Port',mqtt_user:'MQTT Benutzer',mqtt_pass:'MQTT Passwort',pass_ph:'Leer = unverändert',listen_only:'CAN Listen-Only-Modus',wait_can:'Warte auf CAN',can_rx_ok:'CAN-Frames empfangen (OK)',save:'Speichern',restart:'Neustart',matter_title:'Matter Kopplung',m_code_lbl:'Manueller Kopplungscode',refresh:'Aktualisieren',m_reset:'Matter zurücksetzen',ota_title:'Firmware-Update (OTA)',ota_btn:'Firmware installieren',waiting:'Wartet',restart_dev:'Gerät neu starten',led_off_btn:'LED ausschalten',led_on_btn:'LED einschalten',sys_title:'System',ota_off:'OTA auf diesem Modell deaktiviert (4 MB Flash).',logs_title:'Serielle Logs',logs_sub:'Letzte 300 Meldungen',clear:'Löschen',m_pair:'Matter: Koppeln',m_pair_btn:'Kopplung starten',m_closed:'Fenster geschlossen',m_open:'Kopplung offen',m_ok:'Matter OK',restarting:'Neustart läuft...',saved_reboot:' - zum Anwenden neu starten',confirm_mode:'CAN-Modus wechseln zu ',confirm_reboot:'Gerät neu starten?',confirm_mreset:'Matter-Kopplung zurücksetzen?',speed:'Stufe',temp:'Außen/Abluft T',hum:'Außen/Abluft rF',bypass:'Bypass',filter:'Filter',eff:'Wirkungsgrad',alerts:'KWL-Alarme',frames:'Frames',status:'Status'},"
-"es:{sub:'Pasarela CAN · MQTT · Matter',srv_ok:'Servidor OK',st_title:'Estado en vivo',loading:'Cargando...',no_alerts:'Sin alertas VMC',cfg_title:'Configuración MQTT & CAN',mqtt_host:'Servidor MQTT (IP / Host)',mqtt_port:'Puerto MQTT',mqtt_user:'Usuario MQTT',mqtt_pass:'Contraseña MQTT',pass_ph:'Vacío = sin cambios',listen_only:'Modo escucha CAN (Listen-Only)',wait_can:'Esperando CAN',can_rx_ok:'Tramas CAN recibidas (OK)',save:'Guardar',restart:'Reiniciar',matter_title:'Emparejamiento Matter',m_code_lbl:'Código de emparejamiento manual',refresh:'Actualizar',m_reset:'Restablecer Matter',ota_title:'Actualización Firmware (OTA)',ota_btn:'Instalar firmware',waiting:'En espera',restart_dev:'Reiniciar dispositivo',led_off_btn:'Apagar LED',led_on_btn:'Encender LED',sys_title:'Sistema',ota_off:'OTA desactivado en este modelo (flash 4 MB).',logs_title:'Registros serie',logs_sub:'Últimos 300 mensajes',clear:'Limpiar',m_pair:'Matter: Emparejando',m_pair_btn:'Iniciar emparejamiento',m_closed:'Ventana cerrada',m_open:'Emparejamiento abierto',m_ok:'Matter OK',restarting:'Reiniciando...',saved_reboot:' - reiniciar para aplicar',confirm_mode:'¿Cambiar modo CAN a ',confirm_reboot:'¿Reiniciar dispositivo?',confirm_mreset:'¿Restablecer emparejamiento Matter?',speed:'Velocidad',temp:'T ext/int',hum:'HR ext/int',bypass:'Bypass',filter:'Filtro',eff:'Rendimiento',alerts:'Alertas VMC',frames:'tramas',status:'Estado'},"
-"it:{sub:'Bridge CAN · MQTT · Matter',srv_ok:'Server OK',st_title:'Stato in tempo reale',loading:'Caricamento...',no_alerts:'Nessun avviso VMC',cfg_title:'Configurazione MQTT & CAN',mqtt_host:'Host MQTT (IP / Host)',mqtt_port:'Porta MQTT',mqtt_user:'Utente MQTT',mqtt_pass:'Password MQTT',pass_ph:'Vuoto = invariato',listen_only:'Modo ascolto CAN (Listen-Only)',wait_can:'In attesa CAN',can_rx_ok:'Frame CAN ricevuti (OK)',save:'Salva',restart:'Riavvia',matter_title:'Abbinamento Matter',m_code_lbl:'Codice di abbinamento manuale',refresh:'Aggiorna',m_reset:'Ripristina Matter',ota_title:'Aggiornamento Firmware (OTA)',ota_btn:'Installa firmware',waiting:'In attesa',restart_dev:'Riavvia dispositivo',led_off_btn:'Spegni LED',led_on_btn:'Accendi LED',sys_title:'Sistema',ota_off:'OTA disabilitato su questo modello (flash 4 MB).',logs_title:'Log seriali',logs_sub:'Ultimi 300 messaggi',clear:'Pulisci',m_pair:'Matter: Abbinamento',m_pair_btn:'Avvia abbinamento',m_closed:'Finestra chiusa',m_open:'Abbinamento aperto',m_ok:'Matter OK',restarting:'Riavvio...',saved_reboot:' - riavvia per applicare',confirm_mode:'Cambiare modalità CAN in ',confirm_reboot:'Riavviare il dispositivo?',confirm_mreset:'Ripristinare abbinamento Matter?',speed:'Velocità',temp:'T est/int',hum:'UR est/int',bypass:'Bypass',filter:'Filtro',eff:'Rendimento',alerts:'Avvisi VMC',frames:'frame',status:'Stato'}"
+"fr:{sub:'Passerelle CAN · MQTT · Matter',srv_ok:'Serveur OK',st_title:'Statut temps reel',dash_title:'Tableau de bord & Pilotage VMC',air_out:'Air exterieur',air_sup:'Air souffle',air_ext:'Air extrait',air_exh:'Air rejete',pwr:'Puissance',flows:'Debits S/E',byp_tgt:'Bypass / Consigne',ctl_fan:'Ventilation & Modes',ctl_byp:'Bypass & Profil thermique',b_stop:'Stop Boost',byp_a:'Bypass Auto',byp_o:'Ouvrir 1h',byp_c:'Fermer 1h',tp_n:'Normal',tp_c:'Froid',tp_w:'Chaud',cmd_ok:'Commande envoyee',loading:'Chargement...',no_alerts:'Aucune alerte VMC',cfg_title:'Configuration MQTT & CAN',mqtt_host:'Serveur MQTT (IP / Host)',mqtt_port:'Port MQTT',mqtt_user:'Utilisateur MQTT',mqtt_pass:'Mot de passe MQTT',pass_ph:'Laisser vide = inchange',listen_only:'Mode ecoute CAN (Listen-Only)',wait_can:'En attente CAN',can_rx_ok:'Trames CAN recues (OK)',save:'Enregistrer',restart:'Redemarrer',matter_title:'Appairage Matter',m_code_lbl:'Code de configuration manuel',refresh:'Actualiser',m_reset:'Reinitialiser Matter',ota_title:'Mise a jour Firmware (OTA)',ota_btn:'Installer le firmware',waiting:'En attente',restart_dev:'Redemarrer l appareil',led_off_btn:'Couper la LED',led_on_btn:'Allumer la LED',sys_title:'Systeme',ota_off:'Mise a jour OTA desactivee sur ce modele (flash 4 Mo).',logs_title:'Journaux serie',logs_sub:'300 derniers messages',clear:'Effacer',m_pair:'Matter: Appairage',m_pair_btn:'Lancer l appairage',m_closed:'Fenetre fermee',m_open:'Appairage ouvert',m_ok:'Matter OK',restarting:'Redemarrage en cours...',saved_reboot:' - redemarrer pour appliquer',confirm_mode:'Changer le mode CAN vers ',confirm_reboot:'Redemarrer l appareil ?',confirm_mreset:'Reinitialiser l appairage Matter ?',speed:'Vitesse',temp:'T ext/int',hum:'HR ext/int',bypass:'Bypass',filter:'Filtre',eff:'Rendement',alerts:'Alertes VMC',frames:'trames',status:'Statut'},"
+"en:{sub:'CAN · MQTT · Matter Bridge',srv_ok:'Server OK',st_title:'Live Status',dash_title:'MVHR Dashboard & Controls',air_out:'Outdoor Air',air_sup:'Supply Air',air_ext:'Extract Air',air_exh:'Exhaust Air',pwr:'Power',flows:'Flows S/E',byp_tgt:'Bypass / Target',ctl_fan:'Ventilation & Modes',ctl_byp:'Bypass & Temp Profile',b_stop:'Stop Boost',byp_a:'Bypass Auto',byp_o:'Open 1h',byp_c:'Close 1h',tp_n:'Normal',tp_c:'Cool',tp_w:'Warm',cmd_ok:'Command sent',loading:'Loading...',no_alerts:'No MVHR alerts',cfg_title:'MQTT & CAN Configuration',mqtt_host:'MQTT Host (IP / Host)',mqtt_port:'MQTT Port',mqtt_user:'MQTT User',mqtt_pass:'MQTT Password',pass_ph:'Leave blank = unchanged',listen_only:'CAN Listen-Only Mode',wait_can:'Waiting for CAN',can_rx_ok:'CAN frames received (OK)',save:'Save',restart:'Restart',matter_title:'Matter Pairing',m_code_lbl:'Manual pairing code',refresh:'Refresh',m_reset:'Reset Matter',ota_title:'Firmware Update (OTA)',ota_btn:'Install Firmware',waiting:'Waiting',restart_dev:'Restart Device',led_off_btn:'Turn LED Off',led_on_btn:'Turn LED On',sys_title:'System',ota_off:'OTA update disabled on this model (4 MB flash).',logs_title:'Serial Logs',logs_sub:'Last 300 messages',clear:'Clear',m_pair:'Matter: Pairing',m_pair_btn:'Start Pairing',m_closed:'Window closed',m_open:'Pairing open',m_ok:'Matter OK',restarting:'Restarting...',saved_reboot:' - restart to apply',confirm_mode:'Switch CAN mode to ',confirm_reboot:'Restart device?',confirm_mreset:'Reset Matter pairing?',speed:'Speed',temp:'Outdoor/Extract T',hum:'Outdoor/Extract RH',bypass:'Bypass',filter:'Filter',eff:'Efficiency',alerts:'MVHR Alerts',frames:'frames',status:'Status'},"
+"nl:{sub:'CAN · MQTT · Matter Bridge',srv_ok:'Server OK',st_title:'Livestatus',dash_title:'WTW Dashboard & Bediening',air_out:'Buitenlucht',air_sup:'Toevoerlucht',air_ext:'Afvoerlucht',air_exh:'Uitblaaslucht',pwr:'Vermogen',flows:'Debiet T/A',byp_tgt:'Bypass / Doel',ctl_fan:'Ventilatie & Modi',ctl_byp:'Bypass & Temp-profiel',b_stop:'Stop Boost',byp_a:'Bypass Auto',byp_o:'Open 1u',byp_c:'Sluit 1u',tp_n:'Normaal',tp_c:'Koel',tp_w:'Warm',cmd_ok:'Opdracht verzonden',loading:'Laden...',no_alerts:'Geen WTW-meldingen',cfg_title:'MQTT & CAN Configuratie',mqtt_host:'MQTT Host (IP / Host)',mqtt_port:'MQTT Poort',mqtt_user:'MQTT Gebruiker',mqtt_pass:'MQTT Wachtwoord',pass_ph:'Leeg = ongewijzigd',listen_only:'CAN Alleen-luisteren (Listen-Only)',wait_can:'Wachten op CAN',can_rx_ok:'CAN-frames ontvangen (OK)',save:'Opslaan',restart:'Herstarten',matter_title:'Matter Koppeling',m_code_lbl:'Handmatige koppelcode',refresh:'Vernieuwen',m_reset:'Matter resetten',ota_title:'Firmware-update (OTA)',ota_btn:'Firmware installeren',waiting:'Wachten',restart_dev:'Apparaat herstarten',led_off_btn:'LED uitschakelen',led_on_btn:'LED inschakelen',sys_title:'Systeem',ota_off:'OTA uitgeschakeld op dit model (4 MB flash).',logs_title:'Seriële logs',logs_sub:'Laatste 300 berichten',clear:'Wissen',m_pair:'Matter: Koppelen',m_pair_btn:'Koppelen starten',m_closed:'Venster gesloten',m_open:'Koppelen open',m_ok:'Matter OK',restarting:'Herstarten...',saved_reboot:' - herstart om toe te passen',confirm_mode:'CAN-modus wijzigen naar ',confirm_reboot:'Apparaat herstarten?',confirm_mreset:'Matter-koppeling resetten?',speed:'Stand',temp:'Buiten/Afvoer T',hum:'Buiten/Afvoer RV',bypass:'Bypass',filter:'Filter',eff:'Rendement',alerts:'WTW-meldingen',frames:'frames',status:'Status'},"
+"de:{sub:'CAN · MQTT · Matter Bridge',srv_ok:'Server OK',st_title:'Echtzeitstatus',dash_title:'KWL Dashboard & Steuerung',air_out:'Außenluft',air_sup:'Zuluft',air_ext:'Abluft',air_exh:'Fortluft',pwr:'Leistung',flows:'Volumenstrom',byp_tgt:'Bypass / Soll',ctl_fan:'Lüftung & Modi',ctl_byp:'Bypass & Temp-Profil',b_stop:'Boost Stopp',byp_a:'Bypass Auto',byp_o:'Öffnen 1h',byp_c:'Schließen 1h',tp_n:'Normal',tp_c:'Kühl',tp_w:'Warm',cmd_ok:'Befehl gesendet',loading:'Wird geladen...',no_alerts:'Keine KWL-Alarme',cfg_title:'MQTT & CAN Konfiguration',mqtt_host:'MQTT Host (IP / Host)',mqtt_port:'MQTT Port',mqtt_user:'MQTT Benutzer',mqtt_pass:'MQTT Passwort',pass_ph:'Leer = unverändert',listen_only:'CAN Listen-Only-Modus',wait_can:'Warte auf CAN',can_rx_ok:'CAN-Frames empfangen (OK)',save:'Speichern',restart:'Neustart',matter_title:'Matter Kopplung',m_code_lbl:'Manueller Kopplungscode',refresh:'Aktualisieren',m_reset:'Matter zurücksetzen',ota_title:'Firmware-Update (OTA)',ota_btn:'Firmware installieren',waiting:'Wartet',restart_dev:'Gerät neu starten',led_off_btn:'LED ausschalten',led_on_btn:'LED einschalten',sys_title:'System',ota_off:'OTA auf diesem Modell deaktiviert (4 MB Flash).',logs_title:'Serielle Logs',logs_sub:'Letzte 300 Meldungen',clear:'Löschen',m_pair:'Matter: Koppeln',m_pair_btn:'Kopplung starten',m_closed:'Fenster geschlossen',m_open:'Kopplung offen',m_ok:'Matter OK',restarting:'Neustart läuft...',saved_reboot:' - zum Anwenden neu starten',confirm_mode:'CAN-Modus wechseln zu ',confirm_reboot:'Gerät neu starten?',confirm_mreset:'Matter-Kopplung zurücksetzen?',speed:'Stufe',temp:'Außen/Abluft T',hum:'Außen/Abluft rF',bypass:'Bypass',filter:'Filter',eff:'Wirkungsgrad',alerts:'KWL-Alarme',frames:'Frames',status:'Status'},"
+"es:{sub:'Pasarela CAN · MQTT · Matter',srv_ok:'Servidor OK',st_title:'Estado en vivo',dash_title:'Panel y Control VMC',air_out:'Aire exterior',air_sup:'Aire impulsado',air_ext:'Aire extraído',air_exh:'Aire expulsado',pwr:'Potencia',flows:'Caudal I/E',byp_tgt:'Bypass / Consigna',ctl_fan:'Ventilación y Modos',ctl_byp:'Bypass y Perfil Térmico',b_stop:'Parar Boost',byp_a:'Bypass Auto',byp_o:'Abrir 1h',byp_c:'Cerrar 1h',tp_n:'Normal',tp_c:'Frío',tp_w:'Calor',cmd_ok:'Comando enviado',loading:'Cargando...',no_alerts:'Sin alertas VMC',cfg_title:'Configuración MQTT & CAN',mqtt_host:'Servidor MQTT (IP / Host)',mqtt_port:'Puerto MQTT',mqtt_user:'Usuario MQTT',mqtt_pass:'Contraseña MQTT',pass_ph:'Vacío = sin cambios',listen_only:'Modo escucha CAN (Listen-Only)',wait_can:'Esperando CAN',can_rx_ok:'Tramas CAN recibidas (OK)',save:'Guardar',restart:'Reiniciar',matter_title:'Emparejamiento Matter',m_code_lbl:'Código de emparejamiento manual',refresh:'Actualizar',m_reset:'Restablecer Matter',ota_title:'Actualización Firmware (OTA)',ota_btn:'Instalar firmware',waiting:'En espera',restart_dev:'Reiniciar dispositivo',led_off_btn:'Apagar LED',led_on_btn:'Encender LED',sys_title:'Sistema',ota_off:'OTA desactivado en este modelo (flash 4 MB).',logs_title:'Registros serie',logs_sub:'Últimos 300 mensajes',clear:'Limpiar',m_pair:'Matter: Emparejando',m_pair_btn:'Iniciar emparejamiento',m_closed:'Ventana cerrada',m_open:'Emparejamiento abierto',m_ok:'Matter OK',restarting:'Reiniciando...',saved_reboot:' - reiniciar para aplicar',confirm_mode:'¿Cambiar modo CAN a ',confirm_reboot:'¿Reiniciar dispositivo?',confirm_mreset:'¿Restablecer emparejamiento Matter?',speed:'Velocidad',temp:'T ext/int',hum:'HR ext/int',bypass:'Bypass',filter:'Filtro',eff:'Rendimiento',alerts:'Alertas VMC',frames:'tramas',status:'Estado'},"
+"it:{sub:'Bridge CAN · MQTT · Matter',srv_ok:'Server OK',st_title:'Stato in tempo reale',dash_title:'Dashboard e Controllo VMC',air_out:'Aria esterna',air_sup:'Aria immessa',air_ext:'Aria estratta',air_exh:'Aria espulsa',pwr:'Potenza',flows:'Portata I/E',byp_tgt:'Bypass / Target',ctl_fan:'Ventilazione e Modi',ctl_byp:'Bypass e Profilo Termico',b_stop:'Stop Boost',byp_a:'Bypass Auto',byp_o:'Apri 1h',byp_c:'Chiudi 1h',tp_n:'Normale',tp_c:'Freddo',tp_w:'Caldo',cmd_ok:'Comando inviato',loading:'Caricamento...',no_alerts:'Nessun avviso VMC',cfg_title:'Configurazione MQTT & CAN',mqtt_host:'Host MQTT (IP / Host)',mqtt_port:'Porta MQTT',mqtt_user:'Utente MQTT',mqtt_pass:'Password MQTT',pass_ph:'Vuoto = invariato',listen_only:'Modo ascolto CAN (Listen-Only)',wait_can:'In attesa CAN',can_rx_ok:'Frame CAN ricevuti (OK)',save:'Salva',restart:'Riavvia',matter_title:'Abbinamento Matter',m_code_lbl:'Codice di abbinamento manuale',refresh:'Aggiorna',m_reset:'Ripristina Matter',ota_title:'Aggiornamento Firmware (OTA)',ota_btn:'Installa firmware',waiting:'In attesa',restart_dev:'Riavvia dispositivo',led_off_btn:'Spegni LED',led_on_btn:'Accendi LED',sys_title:'Sistema',ota_off:'OTA disabilitato su questo modello (flash 4 MB).',logs_title:'Log seriali',logs_sub:'Ultimi 300 messaggi',clear:'Pulisci',m_pair:'Matter: Abbinamento',m_pair_btn:'Avvia abbinamento',m_closed:'Finestra chiusa',m_open:'Abbinamento aperto',m_ok:'Matter OK',restarting:'Riavvio...',saved_reboot:' - riavvia per applicare',confirm_mode:'Cambiare modalità CAN in ',confirm_reboot:'Riavviare il dispositivo?',confirm_mreset:'Ripristinare abbinamento Matter?',speed:'Velocità',temp:'T est/int',hum:'UR est/int',bypass:'Bypass',filter:'Filtro',eff:'Rendimento',alerts:'Avvisi VMC',frames:'frame',status:'Stato'}"
 "};"
 "var LANG=(localStorage.getItem('cs_lang')||(navigator.language||'en').slice(0,2).toLowerCase());"
 "if(!I18N[LANG])LANG='en';"
@@ -229,6 +288,10 @@ const char* serverIndex =
 "document.getElementById('prg').textContent=p+'%';document.getElementById('pfill').style.width=p+'%'}});"
 "x.onload=function(){document.getElementById('prg').textContent=T('status')+': '+x.responseText};x.send(d)});"
 #endif
+"function sendCmd(c){var p=new URLSearchParams();p.set('cmd',c);var st=document.getElementById('cmd_st');"
+"fetch('/cmd',{method:'POST',body:p}).then(function(r){return r.text().then(function(t){"
+"st.textContent=r.ok?T('cmd_ok'):t;setTimeout(loadStatus,600);setTimeout(function(){st.textContent=''},3000);});});}"
+"function setAct(id,on){var e=document.getElementById(id);if(e)e.className='btn-sec'+(on?' btn-act':'');}"
 "function loadStatus(){fetch('/status').then(function(r){if(!r.ok)return null;return r.json()}).then(function(s){"
 "if(!s)return;"
 "var cb=document.getElementById('st_can'),lb=document.getElementById('lo_badge');"
@@ -246,6 +309,32 @@ const char* serverIndex =
 "T('speed')+': '+s.fan_speed+' | '+T('temp')+': '+s.outdoor_temp+' / '+s.extract_temp+' C | '"
 "+T('hum')+': '+s.outdoor_hum+' / '+s.extract_hum+'% | '+T('bypass')+': '+s.bypass+'% | '"
 "+T('filter')+': '+s.filter_days+' d | '+T('eff')+': '+s.heat_eff+'%';"
+"document.getElementById('k_out').textContent=s.outdoor_temp+' C · '+s.outdoor_hum+'%';"
+"document.getElementById('k_sup').textContent=s.supply_temp+' C · '+s.supply_hum+'%';"
+"document.getElementById('k_ext').textContent=s.extract_temp+' C · '+s.extract_hum+'%';"
+"document.getElementById('k_exh').textContent=s.exhaust_temp+' C · '+s.exhaust_hum+'%';"
+"document.getElementById('k_eff').textContent=s.heat_eff+' %';"
+"document.getElementById('k_pwr').textContent=s.power_w+' W';"
+"document.getElementById('k_flw').textContent=s.supply_flow+' / '+s.exhaust_flow+' m3/h';"
+"document.getElementById('k_byp').textContent=s.bypass+'% · '+s.target_temp+' C';"
+"document.getElementById('sv_out').textContent=T('air_out')+': '+s.outdoor_temp+' C · '+s.outdoor_hum+'%';"
+"document.getElementById('sv_sup').textContent=T('air_sup')+': '+s.supply_temp+' C · '+s.supply_hum+'%';"
+"document.getElementById('sv_ext').textContent=T('air_ext')+': '+s.extract_temp+' C · '+s.extract_hum+'%';"
+"document.getElementById('sv_exh').textContent=T('air_exh')+': '+s.exhaust_temp+' C · '+s.exhaust_hum+'%';"
+"document.getElementById('sv_eff').textContent=s.heat_eff+'%';"
+"document.getElementById('sv_flw').textContent=s.supply_flow+' / '+s.exhaust_flow+' m3/h';"
+"document.getElementById('sv_byp').textContent='Bypass '+s.bypass+'% · '+s.power_w+' W';"
+"var svg=document.getElementById('vmc_svg');"
+"var sf=parseFloat(s.supply_flow)||0,ef=parseFloat(s.exhaust_flow)||0,sp=parseInt(s.fan_speed,10)||0;"
+"var sd=(sf>0)?Math.max(0.35,240/sf):((sp>0)?(2.2-sp*0.45):0);"
+"var ed=(ef>0)?Math.max(0.35,240/ef):((sp>0)?(2.2-sp*0.45):0);"
+"svg.style.setProperty('--sd',sd>0?(sd.toFixed(2)+'s'):'0s');"
+"svg.style.setProperty('--ed',ed>0?(ed.toFixed(2)+'s'):'0s');"
+"var isAuto=(s.operating_mode==='auto');"
+"setAct('b_s0',!isAuto&&s.fan_speed==='0');setAct('b_s1',!isAuto&&s.fan_speed==='1');"
+"setAct('b_s2',!isAuto&&s.fan_speed==='2');setAct('b_s3',!isAuto&&s.fan_speed==='3');setAct('b_auto',isAuto);"
+"setAct('b_ba',s.bypass_mode==='auto');setAct('b_bo',s.bypass_mode==='activated');setAct('b_bc',s.bypass_mode==='deactivated');"
+"setAct('b_tn',s.temp_profile==='auto'||s.temp_profile==='normal');setAct('b_tc',s.temp_profile==='cold');setAct('b_tw',s.temp_profile==='warm');"
 "var al=document.getElementById('st_alerts');"
 "if(s.alerts&&s.alerts.length>0){al.style.color='#f87171';al.textContent=T('alerts')+': '+s.alerts.join(' · ');}"
 "else{al.style.color='#4ade80';al.textContent=T('no_alerts');}}).catch(function(){})}"
@@ -261,7 +350,22 @@ const char* serverIndex =
       server.requestAuthentication();
       return false;
     }
+    server.sendHeader("X-Content-Type-Options", "nosniff");
+    server.sendHeader("X-Frame-Options", "DENY");
+    server.sendHeader("Cache-Control", "no-store");
     return true;
+  }
+
+  static const char* fmtInt(bool valid, int val, char* buf, size_t sz) {
+    if (!valid) return "--";
+    snprintf(buf, sz, "%d", val);
+    return buf;
+  }
+
+  static const char* fmtFloat(bool valid, float val, uint8_t dec, char* buf, size_t sz) {
+    if (!valid) return "--";
+    snprintf(buf, sz, dec == 0 ? "%.0f" : "%.1f", val);
+    return buf;
   }
 
   void OTA::setup() {
@@ -349,13 +453,20 @@ const char* serverIndex =
       unsigned long bus_off = ::comfo ? ::comfo->getCanBusOffCount() : 0;
       bool listen_only = getAppConfig().can_listen_only;
 #endif
-      char json[512];
+      char sSpeed[12], sExtT[12], sOutT[12], sSupT[12], sExhT[12];
+      char sExtH[12], sOutH[12], sSupH[12], sExhH[12];
+      char sSupF[12], sExhF[12], sPwr[12], sTgt[12], sByp[12], sFilt[12], sEff[12];
+      char json[768];
       snprintf(json, sizeof(json),
                "{\"can_online\":%s,\"can_frames\":%lu,\"can_dropped\":%lu,\"can_bus_off\":%lu,"
                "\"can_listen_only\":%s,\"mqtt_connected\":%s,\"wifi_rssi\":%d,\"uptime\":%lu,"
                "\"fan_speed\":\"%s\",\"extract_temp\":\"%s\",\"outdoor_temp\":\"%s\","
-               "\"extract_hum\":\"%s\",\"outdoor_hum\":\"%s\",\"bypass\":\"%s\","
-               "\"filter_days\":\"%s\",\"heat_eff\":\"%s\",\"alerts\":%s}",
+               "\"supply_temp\":\"%s\",\"exhaust_temp\":\"%s\","
+               "\"extract_hum\":\"%s\",\"outdoor_hum\":\"%s\","
+               "\"supply_hum\":\"%s\",\"exhaust_hum\":\"%s\","
+               "\"supply_flow\":\"%s\",\"exhaust_flow\":\"%s\",\"power_w\":\"%s\",\"target_temp\":\"%s\","
+               "\"operating_mode\":\"%s\",\"bypass_mode\":\"%s\",\"temp_profile\":\"%s\","
+               "\"bypass\":\"%s\",\"filter_days\":\"%s\",\"heat_eff\":\"%s\",\"alerts\":%s}",
                bus_online ? "true" : "false",
                rx_total,
                rx_dropped,
@@ -364,16 +475,71 @@ const char* serverIndex =
                (::mqtt && ::mqtt->isConnected()) ? "true" : "false",
                (int)WiFi.RSSI(),
                millis() / 1000UL,
-               t.has_fan_speed ? String(t.fan_speed).c_str() : "--",
-               t.has_extract_temp ? String(t.extract_temp, 1).c_str() : "--",
-               t.has_outdoor_temp ? String(t.outdoor_temp, 1).c_str() : "--",
-               t.has_extract_hum ? String((int)t.extract_hum).c_str() : "--",
-               t.has_outdoor_hum ? String((int)t.outdoor_hum).c_str() : "--",
-               t.has_bypass ? String(t.bypass_state).c_str() : "--",
-               t.has_filter ? String(t.filter_days).c_str() : "--",
-               t.has_efficiency ? String(t.heat_recovery_eff, 0).c_str() : "--",
+               fmtInt(t.has_fan_speed, t.fan_speed, sSpeed, sizeof(sSpeed)),
+               fmtFloat(t.has_extract_temp, t.extract_temp, 1, sExtT, sizeof(sExtT)),
+               fmtFloat(t.has_outdoor_temp, t.outdoor_temp, 1, sOutT, sizeof(sOutT)),
+               fmtFloat(t.has_supply_temp, t.supply_temp, 1, sSupT, sizeof(sSupT)),
+               fmtFloat(t.has_exhaust_temp, t.exhaust_temp, 1, sExhT, sizeof(sExhT)),
+               fmtInt(t.has_extract_hum, (int)t.extract_hum, sExtH, sizeof(sExtH)),
+               fmtInt(t.has_outdoor_hum, (int)t.outdoor_hum, sOutH, sizeof(sOutH)),
+               fmtInt(t.has_supply_hum, (int)t.supply_hum, sSupH, sizeof(sSupH)),
+               fmtInt(t.has_exhaust_hum, (int)t.exhaust_hum, sExhH, sizeof(sExhH)),
+               fmtInt(t.has_supply_flow, t.supply_flow, sSupF, sizeof(sSupF)),
+               fmtInt(t.has_exhaust_flow, t.exhaust_flow, sExhF, sizeof(sExhF)),
+               fmtInt(t.has_power_w, t.power_w, sPwr, sizeof(sPwr)),
+               fmtFloat(t.has_target_temp, t.target_temp, 1, sTgt, sizeof(sTgt)),
+               t.operating_mode,
+               t.bypass_mode,
+               t.temp_profile,
+               fmtInt(t.has_bypass, t.bypass_state, sByp, sizeof(sByp)),
+               fmtInt(t.has_filter, t.filter_days, sFilt, sizeof(sFilt)),
+               fmtFloat(t.has_efficiency, t.heat_recovery_eff, 0, sEff, sizeof(sEff)),
                alertsJson);
       server.send(200, "application/json", json);
+    });
+
+    // MVHR CAN command endpoint (allowlisted commands only)
+    server.on("/cmd", HTTP_POST, []() {
+      if (!checkAuth()) return;
+      if (!server.hasArg("cmd")) {
+        server.send(400, "text/plain", "Missing cmd");
+        return;
+      }
+      String cmd = server.arg("cmd");
+      if (cmd == "refresh") {
+        if (::comfo) ::comfo->refreshSlowData();
+        server.send(200, "text/plain", "OK");
+        return;
+      }
+#if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+      server.send(403, "text/plain", "Read-only RS485 mode");
+      return;
+#else
+      if (!::comfo || getAppConfig().can_listen_only) {
+        server.send(403, "text/plain", "CAN Listen-Only");
+        return;
+      }
+      static const char* kAllowedCmds[] = {
+        "ventilation_level_0", "ventilation_level_1", "ventilation_level_2", "ventilation_level_3",
+        "auto", "manual",
+        "ventilation_boost_10m", "ventilation_boost_30m", "ventilation_boost_stop",
+        "bypass_auto", "bypass_activate_1h", "bypass_deactivate_1h",
+        "temp_profile_normal", "temp_profile_cool", "temp_profile_warm"
+      };
+      bool allowed = false;
+      for (size_t i = 0; i < sizeof(kAllowedCmds) / sizeof(kAllowedCmds[0]); i++) {
+        if (strcmp(cmd.c_str(), kAllowedCmds[i]) == 0) {
+          allowed = true;
+          break;
+        }
+      }
+      if (!allowed) {
+        server.send(400, "text/plain", "Invalid cmd");
+        return;
+      }
+      bool ok = ::comfo->sendCommand(cmd.c_str());
+      server.send(ok ? 200 : 500, "text/plain", ok ? "OK" : "CAN TX failed");
+#endif
     });
 
     // Runtime configuration GET (never exposes mqtt_pass)
@@ -394,7 +560,7 @@ const char* serverIndex =
       AppConfig& c = getAppConfig();
       if (server.hasArg("mqtt_host")) {
         String host = server.arg("mqtt_host");
-        if (!isValidConfigString(host.c_str())) {
+        if (host.length() == 0 || !isValidConfigString(host.c_str())) {
           server.send(400, "text/plain", "Invalid mqtt_host");
           return;
         }
@@ -402,8 +568,8 @@ const char* serverIndex =
         c.mqtt_host[sizeof(c.mqtt_host) - 1] = '\0';
       }
       if (server.hasArg("mqtt_port")) {
-        int port = server.arg("mqtt_port").toInt();
-        if (!isValidPort(port)) {
+        int port = 0;
+        if (!parseStrictInt(server.arg("mqtt_port").c_str(), port) || !isValidPort(port)) {
           server.send(400, "text/plain", "Invalid mqtt_port");
           return;
         }
@@ -422,8 +588,16 @@ const char* serverIndex =
         strncpy(c.mqtt_pass, server.arg("mqtt_pass").c_str(), sizeof(c.mqtt_pass) - 1);
         c.mqtt_pass[sizeof(c.mqtt_pass) - 1] = '\0';
       }
-      int new_tx = server.hasArg("can_tx_gpio") ? server.arg("can_tx_gpio").toInt() : c.can_tx_gpio;
-      int new_rx = server.hasArg("can_rx_gpio") ? server.arg("can_rx_gpio").toInt() : c.can_rx_gpio;
+      int new_tx = c.can_tx_gpio;
+      int new_rx = c.can_rx_gpio;
+      if (server.hasArg("can_tx_gpio") && !parseStrictInt(server.arg("can_tx_gpio").c_str(), new_tx)) {
+        server.send(400, "text/plain", "Invalid can_tx_gpio");
+        return;
+      }
+      if (server.hasArg("can_rx_gpio") && !parseStrictInt(server.arg("can_rx_gpio").c_str(), new_rx)) {
+        server.send(400, "text/plain", "Invalid can_rx_gpio");
+        return;
+      }
       if (!isValidCanPins(new_tx, new_rx)) {
         server.send(400, "text/plain", "Invalid CAN GPIO pins");
         return;
@@ -518,17 +692,24 @@ const char* serverIndex =
       server.sendContent(hdr);
 
       for (uint8_t y = 0; y < qrcode.size; y++) {
-        String row;
-        row.reserve(qrcode.size * 28);
+        char row[1024];
+        size_t pos = 0;
         for (uint8_t x = 0; x < qrcode.size; x++) {
           if (qrcode_getModule(&qrcode, x, y)) {
-            char rect[64];
-            snprintf(rect, sizeof(rect), "<rect x='%d' y='%d' width='%d' height='%d' fill='#000'/>",
-                     (x + quiet) * scale, (y + quiet) * scale, scale, scale);
-            row += rect;
+            int n = snprintf(row + pos, sizeof(row) - pos,
+                             "<rect x='%d' y='%d' width='%d' height='%d' fill='#000'/>",
+                             (x + quiet) * scale, (y + quiet) * scale, scale, scale);
+            if (n < 0 || (size_t)n >= sizeof(row) - pos) {
+              server.sendContent(row);
+              pos = 0;
+              n = snprintf(row, sizeof(row),
+                           "<rect x='%d' y='%d' width='%d' height='%d' fill='#000'/>",
+                           (x + quiet) * scale, (y + quiet) * scale, scale, scale);
+            }
+            pos += (size_t)n;
           }
         }
-        if (row.length() > 0) server.sendContent(row);
+        if (pos > 0) server.sendContent(row);
       }
       server.sendContent("</svg>");
       server.sendContent("");

@@ -153,12 +153,13 @@ public:
         // This polls the receive queue directly regardless of alert state
         twai_message_t rx_msg;
         if (twai_receive(&rx_msg, 0) == ESP_OK) {
-            // Convert TWAI message to CAN_FRAME
+            // Convert TWAI message to CAN_FRAME (clamp DLC to 8 bytes)
+            uint8_t dlc = (rx_msg.data_length_code > 8) ? 8 : rx_msg.data_length_code;
             frame.id = rx_msg.identifier;
             frame.extended = rx_msg.extd;
             frame.rtr = rx_msg.rtr;
-            frame.length = rx_msg.data_length_code;
-            memcpy(frame.data.byte, rx_msg.data, rx_msg.data_length_code);
+            frame.length = dlc;
+            memcpy(frame.data.byte, rx_msg.data, dlc);
             rx_total_count++;
             return true;
         }
@@ -169,8 +170,13 @@ public:
             // Handle critical alerts
             if (alerts & TWAI_ALERT_BUS_OFF) {
                 bus_off_count++;
-                Serial.println("E (Alert) TWAI: Alert 4096");
+                Serial.println("E (Alert) TWAI: BUS_OFF -> initiating recovery");
                 twai_initiate_recovery();
+            }
+            if (alerts & TWAI_ALERT_BUS_RECOVERED) {
+                if (twai_start() == ESP_OK) {
+                    Serial.println("TWAI: Bus recovered and restarted");
+                }
             }
             
             if (alerts & TWAI_ALERT_TX_FAILED) {
@@ -197,12 +203,13 @@ public:
     bool sendFrame(CAN_FRAME &frame) {
         if (!initialized || comfoair::getAppConfig().can_listen_only) return false;
         
-        twai_message_t tx_msg;
+        twai_message_t tx_msg = {};
+        uint8_t dlc = (frame.length > 8) ? 8 : frame.length;
         tx_msg.identifier = frame.id;
         tx_msg.extd = frame.extended;
         tx_msg.rtr = frame.rtr;
-        tx_msg.data_length_code = frame.length;
-        memcpy(tx_msg.data, frame.data.byte, frame.length);
+        tx_msg.data_length_code = dlc;
+        memcpy(tx_msg.data, frame.data.byte, dlc);
         
         // Try to send with 5ms timeout
         if (twai_transmit(&tx_msg, pdMS_TO_TICKS(5)) == ESP_OK) {
