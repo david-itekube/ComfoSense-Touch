@@ -1,7 +1,7 @@
 # Zehnder Comfoair Q350 MQTT bridge + Touch Screen
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/vincentmakes)  
 
-## Beta release — v1.6.0-beta.2 (2026-12-14)
+## Alpha release — v1.6.0-alpha1 (2026-12-17)
 Latest changes on `main`:
 - **ESP32-S3 Touch Screen (`[env:esp32s3]`)**:
   - `AUTO` ventilation button synced with `operating_mode`, and `MIN 2H` (`LOW 2H`) button (fan speed 1 for 2 hours, then restores previous mode).
