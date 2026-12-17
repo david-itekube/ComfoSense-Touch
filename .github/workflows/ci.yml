@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        env: [ esp32s3, nanoc6 ]
+        env: [ esp32s3, nanoc6, nanoc6_nomatter ]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

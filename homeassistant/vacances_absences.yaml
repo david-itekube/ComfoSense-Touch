@@ -1,0 +1,156 @@
+# Gestion Vacances & Absences pour ComfoAir Q (Home Assistant)
+# - Absent le prochain week-end : coupe la VMC le vendredi a 18h00 et restaure le mode
+#   precedent le dimanche a l'heure choisie (18h00 par defaut).
+# - Plage vacances / longs week-ends : coupe et restaure exactement entre deux dates/heures.
+#
+# A ajouter en package Home Assistant (/config/packages/comfoair_vacances.yaml)
+# ou a creer via l'interface (Entrees & Automatisations).
+
+input_boolean:
+  vmc_absent_prochain_week_end:
+    name: VMC Absent prochain week-end
+    icon: mdi:calendar-weekend
+    initial: false
+
+  vmc_plage_vacances_active:
+    name: VMC Plage vacances active
+    icon: mdi:airplane
+    initial: false
+
+input_datetime:
+  vmc_heure_retour_week_end:
+    name: VMC Heure retour week-end
+    icon: mdi:clock-outline
+    has_date: false
+    has_time: true
+    initial: "18:00:00"
+
+  vmc_debut_vacances:
+    name: VMC Début vacances
+    icon: mdi:calendar-start
+    has_date: true
+    has_time: true
+
+  vmc_fin_vacances:
+    name: VMC Fin vacances
+    icon: mdi:calendar-end
+    has_date: true
+    has_time: true
+
+input_text:
+  vmc_etat_avant_absence:
+    name: VMC État avant absence
+    icon: mdi:history
+    initial: auto
+    min: 0
+    max: 32
+
+automation:
+  - id: vmc_depart_absence_week_end_vacances
+    alias: VMC - Départ absence (Week-end / Vacances)
+    mode: single
+    triggers:
+      - trigger: time
+        at: "18:00:00"
+        id: weekend_start
+      - trigger: time
+        at: input_datetime.vmc_debut_vacances
+        id: vacances_start
+    conditions:
+      - condition: or
+        conditions:
+          - condition: and
+            conditions:
+              - condition: trigger
+                id: weekend_start
+              - condition: time
+                weekday:
+                  - fri
+              - condition: state
+                entity_id: input_boolean.vmc_absent_prochain_week_end
+                state: "on"
+          - condition: and
+            conditions:
+              - condition: trigger
+                id: vacances_start
+              - condition: state
+                entity_id: input_boolean.vmc_plage_vacances_active
+                state: "on"
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.vmc_etat_avant_absence
+        data:
+          value: >-
+            {{ 'auto' if is_state('select.comfoair_q_mvhr_operating_mode', 'auto')
+               else 'manual:' ~ (states('select.comfoair_q_mvhr_fan_speed')
+               if states('select.comfoair_q_mvhr_fan_speed') in ['1','2','3'] else '2') }}
+      - action: select.select_option
+        target:
+          entity_id: select.comfoair_q_mvhr_fan_speed
+        data:
+          option: "0"
+
+  - id: vmc_retour_absence_week_end_vacances
+    alias: VMC - Retour absence (Week-end / Vacances)
+    mode: single
+    triggers:
+      - trigger: time
+        at: input_datetime.vmc_heure_retour_week_end
+        id: weekend_end
+      - trigger: time
+        at: input_datetime.vmc_fin_vacances
+        id: vacances_end
+    conditions:
+      - condition: or
+        conditions:
+          - condition: and
+            conditions:
+              - condition: trigger
+                id: weekend_end
+              - condition: time
+                weekday:
+                  - sun
+              - condition: state
+                entity_id: input_boolean.vmc_absent_prochain_week_end
+                state: "on"
+          - condition: and
+            conditions:
+              - condition: trigger
+                id: vacances_end
+              - condition: state
+                entity_id: input_boolean.vmc_plage_vacances_active
+                state: "on"
+    actions:
+      - if:
+          - condition: state
+            entity_id: input_text.vmc_etat_avant_absence
+            state: auto
+        then:
+          - action: select.select_option
+            target:
+              entity_id: select.comfoair_q_mvhr_operating_mode
+            data:
+              option: auto
+        else:
+          - action: select.select_option
+            target:
+              entity_id: select.comfoair_q_mvhr_fan_speed
+            data:
+              option: >-
+                {{ states('input_text.vmc_etat_avant_absence').split(':')[1]
+                   if ':' in states('input_text.vmc_etat_avant_absence') else '2' }}
+      - if:
+          - condition: trigger
+            id: weekend_end
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.vmc_absent_prochain_week_end
+      - if:
+          - condition: trigger
+            id: vacances_end
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.vmc_plage_vacances_active

@@ -39,6 +39,10 @@ public:
     std::vector<CAN_FRAME> rx_queue;
     bool initialized = true;
 
+    uint32_t rx_total_count = 0;
+    uint32_t rx_dropped_count = 0;
+    uint32_t bus_off_count = 0;
+
     bool begin(uint32_t) { initialized = true; return true; }
     bool read(CAN_FRAME &frame) {
         if (rx_queue.empty()) return false;
@@ -50,6 +54,9 @@ public:
         sent_frames.push_back(frame);
         return true;
     }
+    uint32_t getRxTotal() const { return rx_total_count; }
+    uint32_t getRxDropped() const { return rx_dropped_count; }
+    uint32_t getBusOffCount() const { return bus_off_count; }
 };
 #else
 class TWAIWrapper {
@@ -57,9 +64,13 @@ private:
     bool initialized;
     gpio_num_t tx_pin;
     gpio_num_t rx_pin;
+    uint32_t rx_total_count;
+    uint32_t rx_dropped_count;
+    uint32_t bus_off_count;
     
 public:
-    TWAIWrapper() : initialized(false), tx_pin(GPIO_NUM_NC), rx_pin(GPIO_NUM_NC) {}
+    TWAIWrapper() : initialized(false), tx_pin(GPIO_NUM_NC), rx_pin(GPIO_NUM_NC),
+                    rx_total_count(0), rx_dropped_count(0), bus_off_count(0) {}
     
     // Get detected board type (for debugging/logging)
     BoardType getBoardType() const {
@@ -101,9 +112,10 @@ public:
         // Accept all messages
         twai_filter_config_t f_config = TWAI_FILTER_CONFIG_ACCEPT_ALL();
         
-        // Configure TWAI with detected pins
+        // Configure TWAI with detected pins and runtime listen-only mode from NVS
+        bool listen_only = comfoair::getAppConfig().can_listen_only;
         twai_general_config_t g_config = {
-            .mode = TWAI_MODE_NORMAL,
+            .mode = listen_only ? TWAI_MODE_LISTEN_ONLY : TWAI_MODE_NORMAL,
             .tx_io = tx_pin,
             .rx_io = rx_pin,
             .clkout_io = (gpio_num_t)TWAI_IO_UNUSED,
@@ -127,7 +139,8 @@ public:
         }
         
         initialized = true;
-        Serial.println("✅ TWAI Driver started successfully");
+        Serial.printf("✅ TWAI Driver started successfully (%s)\n",
+                      listen_only ? "LISTEN-ONLY" : "NORMAL");
         return true;
     }
     
@@ -146,6 +159,7 @@ public:
             frame.rtr = rx_msg.rtr;
             frame.length = rx_msg.data_length_code;
             memcpy(frame.data.byte, rx_msg.data, rx_msg.data_length_code);
+            rx_total_count++;
             return true;
         }
         
@@ -154,6 +168,7 @@ public:
         if (twai_read_alerts(&alerts, 0) == ESP_OK) {
             // Handle critical alerts
             if (alerts & TWAI_ALERT_BUS_OFF) {
+                bus_off_count++;
                 Serial.println("E (Alert) TWAI: Alert 4096");
                 twai_initiate_recovery();
             }
@@ -162,19 +177,25 @@ public:
                 Serial.println("E (Alert) TWAI: TX failed");
             }
             if (alerts & TWAI_ALERT_RX_QUEUE_FULL) {
+                rx_dropped_count++;
                 Serial.println("[TWAI] RX QUEUE FULL — frames dropped!");
             }
             if (alerts & TWAI_ALERT_RX_FIFO_OVERRUN) {
+                rx_dropped_count++;
                 Serial.println("[TWAI] RX FIFO OVERRUN — hardware overflow!");
             }
         }
         
         return false;
     }
+
+    uint32_t getRxTotal() const { return rx_total_count; }
+    uint32_t getRxDropped() const { return rx_dropped_count; }
+    uint32_t getBusOffCount() const { return bus_off_count; }
     
     // Send a CAN frame (convert CAN_FRAME to TWAI message)
     bool sendFrame(CAN_FRAME &frame) {
-        if (!initialized) return false;
+        if (!initialized || comfoair::getAppConfig().can_listen_only) return false;
         
         twai_message_t tx_msg;
         tx_msg.identifier = frame.id;

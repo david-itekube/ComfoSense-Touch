@@ -1,7 +1,7 @@
 #include <PubSubClient.h>
 #include <WiFi.h>
 #include <map>
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include "../board_config.h"
 #ifndef HEADLESS_BRIDGE
 #include "../ui/GUI.h"
@@ -28,6 +28,7 @@ WiFiClient wifiClient;
     const AppConfig& cfg = getAppConfig();
     this->client.setServer(cfg.mqtt_host, cfg.mqtt_port);
     this->client.setSocketTimeout(2);  // Cap TCP operations at 2s (default 15s blocks main loop)
+    this->client.setKeepAlive(30);     // Tolerate brief Wi-Fi jitter without false LWT offline
     this->client.setBufferSize(1280);  // Fit HA MQTT Discovery JSON payloads
     this->client.setCallback([this](char* topic, unsigned char* payload, unsigned int length){
       if (length >= client.getBufferSize()) {
@@ -99,6 +100,7 @@ WiFiClient wifiClient;
     lastReconnectAttempt = now;
 
     Serial.print("Attempting MQTT connection...");
+    wifiClient.stop();  // Ensure no stale socket remains from a dropped connection
     String clientId = "ESP32Client-";
     clientId += String(random(0xffff), HEX);
     const AppConfig& cfg = getAppConfig();
@@ -123,13 +125,11 @@ WiFiClient wifiClient;
     for (auto it = callbackMap.begin(); it != callbackMap.end(); ++it) {
       const char* topic = it->first.c_str();
 
-      // Retry each subscription up to 3 times
+      // Retry each subscription up to 3 times without blocking delay()
       bool ok = false;
       for (int attempt = 0; attempt < 3 && !ok; attempt++) {
         ok = client.subscribe(topic, 1);
         if (!ok) {
-          // Let TCP stack flush before retrying
-          delay(10);
           client.loop();
         }
       }
@@ -141,10 +141,9 @@ WiFiClient wifiClient;
       }
       count++;
 
-      // Yield every 4 subscriptions to let TCP stack breathe
+      // Yield every 4 subscriptions to let TCP stack process SUBACK/retained messages
       if (count % 4 == 0) {
-        delay(5);
-        client.loop();  // Process any incoming SUBACK/retained messages
+        client.loop();
       }
     }
     Serial.printf("MQTT: Subscribed to %d topics (%d failed)\n", count, failed);

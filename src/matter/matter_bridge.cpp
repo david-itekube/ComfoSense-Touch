@@ -137,11 +137,19 @@ void MatterBridge::onCanValue(const char* name, const char* val) {
             suppress_callback = false;
         }
     } else if (strcmp(name, "operating_mode") == 0) {
+        suppress_callback = true;
         if (strcmp(val, "auto") == 0) {
-            suppress_callback = true;
             matterFan.setMode(MatterFan::FAN_MODE_AUTO);
-            suppress_callback = false;
+        } else {
+            switch (last_fan_speed) {
+                case 0: matterFan.setMode(MatterFan::FAN_MODE_OFF); break;
+                case 1: matterFan.setMode(MatterFan::FAN_MODE_LOW); break;
+                case 2: matterFan.setMode(MatterFan::FAN_MODE_MEDIUM); break;
+                case 3: matterFan.setMode(MatterFan::FAN_MODE_HIGH); break;
+                default: break;
+            }
         }
+        suppress_callback = false;
     } else if (strcmp(name, "extract_air_temp") == 0) {
         matterExtractTemp.setTemperature((float)atof(val));
     } else if (strcmp(name, "outdoor_air_temp") == 0) {

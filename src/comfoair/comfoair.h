@@ -15,6 +15,28 @@ namespace comfoair {
 }
 
 namespace comfoair {
+  struct ComfoTelemetry {
+    bool has_extract_temp = false;
+    bool has_outdoor_temp = false;
+    bool has_exhaust_temp = false;
+    bool has_extract_hum = false;
+    bool has_outdoor_hum = false;
+    bool has_fan_speed = false;
+    bool has_bypass = false;
+    bool has_filter = false;
+    bool has_efficiency = false;
+    float extract_temp = 0.0f;
+    float outdoor_temp = 0.0f;
+    float exhaust_temp = 0.0f;
+    float extract_hum = 0.0f;
+    float outdoor_hum = 0.0f;
+    int fan_speed = 0;
+    int bypass_state = 0;
+    int filter_days = 0;
+    float heat_recovery_eff = 0.0f;
+    uint16_t alerts_mask = 0; // bitmask of active VMC errors/alarms
+  };
+
   class ComfoAir {
     public:
       ComfoAir();
@@ -43,12 +65,20 @@ namespace comfoair {
       void requestBypassStatus();      // PDOID 66  - Bypass activation mode
       void requestOperatingMode();     // PDOID 49  - Operating mode
       void requestTempProfile();       // PDOID 67  - Temperature profile
+      void requestFanSpeed();          // PDOID 65  - Fan speed level
+      void refreshSlowData();          // Trigger non-blocking refresh of all slow PDOs
       bool hasReceivedCAN() const { return can_ever_received; }
+      bool isCanOnline() const { return can_bus_online; }
+      const ComfoTelemetry& getTelemetry() const { return telemetry; }
+      uint32_t getCanRxTotal() const;
+      uint32_t getCanRxDropped() const;
+      uint32_t getCanBusOffCount() const;
       
     private:
       CAN_FRAME canMessage;
       ComfoMessage comfoMessage;
       DecodedMessage decodedMessage;
+      ComfoTelemetry telemetry;
       SensorDataManager* sensorManager;
       FilterDataManager* filterManager;
       ControlManager* controlManager;

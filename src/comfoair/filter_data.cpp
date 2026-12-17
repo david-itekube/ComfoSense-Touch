@@ -1,5 +1,5 @@
 #include "filter_data.h"
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include "../time/date_i18n.h"
 #include "../ui/GUI.h"
 #include "../board_config.h"  // For hasDisplay()

@@ -3,6 +3,8 @@
 #include "comfoair/message.h"
 #include "comfoair/twai_wrapper.h"
 #include "mqtt/ha_discovery.h"
+#include "config/validation.h"
+#include "comfoair/paul_novus_protocol.h"
 
 TWAIWrapper CAN0;
 
@@ -155,6 +157,9 @@ void test_ha_discovery_payloads(void) {
 
     bool found_fan = false;
     bool found_bus = false;
+    bool found_rssi = false;
+    bool found_uptime = false;
+    bool found_restart = false;
     for (const auto& m : mockClient.published) {
         TEST_ASSERT_TRUE(m.retained);
         TEST_ASSERT_EQUAL_CHAR('{', m.payload.front());
@@ -173,9 +178,98 @@ void test_ha_discovery_payloads(void) {
             TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"device_class\":\"connectivity\""));
             TEST_ASSERT_NOT_NULL(strstr(m.payload.c_str(), "\"state_topic\":\"comfoair/bus\""));
         }
+        if (m.topic == "homeassistant/sensor/comfoair_010203/wifi_rssi/config") found_rssi = true;
+        if (m.topic == "homeassistant/sensor/comfoair_010203/uptime/config") found_uptime = true;
+        if (m.topic == "homeassistant/button/comfoair_010203/restart/config") found_restart = true;
     }
     TEST_ASSERT_TRUE(found_fan);
     TEST_ASSERT_TRUE(found_bus);
+    TEST_ASSERT_TRUE(found_rssi);
+    TEST_ASSERT_TRUE(found_uptime);
+    TEST_ASSERT_TRUE(found_restart);
+}
+
+void test_mqtt_and_config_validation(void) {
+    uint16_t days = 99;
+    TEST_ASSERT_TRUE(comfoair::parseAwayDays((const uint8_t*)"0", 1, days));
+    TEST_ASSERT_EQUAL_UINT16(0, days);
+    TEST_ASSERT_TRUE(comfoair::parseAwayDays((const uint8_t*)"14", 2, days));
+    TEST_ASSERT_EQUAL_UINT16(14, days);
+    TEST_ASSERT_FALSE(comfoair::parseAwayDays((const uint8_t*)"abc", 3, days));
+    TEST_ASSERT_FALSE(comfoair::parseAwayDays((const uint8_t*)"-5", 2, days));
+    TEST_ASSERT_FALSE(comfoair::parseAwayDays((const uint8_t*)"400", 3, days));
+    TEST_ASSERT_FALSE(comfoair::parseAwayDays((const uint8_t*)"", 0, days));
+
+    TEST_ASSERT_EQUAL_STRING("bypass_auto", comfoair::parseBypassMode((const uint8_t*)"auto", 4));
+    TEST_ASSERT_EQUAL_STRING("bypass_activate_1h", comfoair::parseBypassMode((const uint8_t*)"activated", 9));
+    TEST_ASSERT_EQUAL_STRING("bypass_deactivate_1h", comfoair::parseBypassMode((const uint8_t*)"deactivated", 11));
+    TEST_ASSERT_NULL(comfoair::parseBypassMode((const uint8_t*)"autoX", 5));
+
+    TEST_ASSERT_EQUAL_STRING("temp_profile_normal", comfoair::parseTempProfile((const uint8_t*)"auto", 4));
+    TEST_ASSERT_EQUAL_STRING("temp_profile_cool", comfoair::parseTempProfile((const uint8_t*)"cold", 4));
+    TEST_ASSERT_EQUAL_STRING("temp_profile_warm", comfoair::parseTempProfile((const uint8_t*)"warm", 4));
+    TEST_ASSERT_NULL(comfoair::parseTempProfile((const uint8_t*)"hot", 3));
+
+    TEST_ASSERT_EQUAL_STRING("auto", comfoair::parseSetMode((const uint8_t*)"auto", 4));
+    TEST_ASSERT_EQUAL_STRING("manual", comfoair::parseSetMode((const uint8_t*)"manual", 6));
+    TEST_ASSERT_NULL(comfoair::parseSetMode((const uint8_t*)"auto1", 5));
+
+    TEST_ASSERT_TRUE(comfoair::isValidConfigString("homeassistant.local"));
+    TEST_ASSERT_FALSE(comfoair::isValidConfigString("bad\"host"));
+    TEST_ASSERT_FALSE(comfoair::isValidConfigString("bad\\user"));
+    TEST_ASSERT_TRUE(comfoair::isValidCanPins(2, 1));
+    TEST_ASSERT_FALSE(comfoair::isValidCanPins(2, 2));
+    TEST_ASSERT_FALSE(comfoair::isValidCanPins(-1, 1));
+    TEST_ASSERT_FALSE(comfoair::isValidCanPins(50, 1));
+    TEST_ASSERT_TRUE(comfoair::isValidPort(1883));
+    TEST_ASSERT_FALSE(comfoair::isValidPort(0));
+    TEST_ASSERT_FALSE(comfoair::isValidPort(70000));
+
+    float eta = 0.0f;
+    TEST_ASSERT_TRUE(comfoair::computeHeatRecoveryEfficiency(21.0f, 1.0f, 3.0f, eta));
+    TEST_ASSERT_FLOAT_WITHIN(0.2f, 90.0f, eta);
+    TEST_ASSERT_FALSE(comfoair::computeHeatRecoveryEfficiency(21.0f, 20.0f, 20.5f, eta));
+}
+
+void test_paul_novus_protocol_decode(void) {
+    // Positive & negative temp examples from lbaey/ha-paul-novus
+    const uint8_t t_pos[4] = {130, 0, 246, 0};
+    const uint8_t t_neg[4] = {130, 0, 246, 255};
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 24.6f, comfoair::novusDecodeTemp(t_pos));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, -1.0f, comfoair::novusDecodeTemp(t_neg));
+
+    // Duration: 30 min, 2 hours, 10 days, 1 year
+    const uint8_t dur[5] = {30, 2, 10, 0, 1};
+    TEST_ASSERT_EQUAL_INT(375, comfoair::novusDecodeDurationDays(dur));
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 375.0f * 24.0f + 2.5f, comfoair::novusDecodeDurationHours(dur));
+
+    // Valid 25-byte temperature frame (cmd 0x85, len 19+0x80=0x93, sub 0x44)
+    uint8_t frame[25] = {
+        0x00, 0x01, 0x85, 0x93, 0x00, 0x00, 0x44, 0x00, 0x00,
+        130, 0, 200, 0,   // supply  20.0 C
+        130, 0, 50,  0,   // outdoor  5.0 C
+        130, 0, 215, 0,   // extract 21.5 C
+        130, 0, 70,  0    // exhaust  7.0 C
+    };
+    uint8_t crc_in[23];
+    memcpy(crc_in, frame, 4);
+    memcpy(crc_in + 4, frame + 6, 19);
+    uint16_t crc = comfoair::novusCrc16(crc_in, sizeof(crc_in));
+    frame[4] = (uint8_t)(crc & 0xFF);
+    frame[5] = (uint8_t)((crc >> 8) & 0xFF);
+
+    TEST_ASSERT_TRUE(comfoair::novusCrcOk(frame, sizeof(frame)));
+    comfoair::NovusDecoded decoded;
+    TEST_ASSERT_TRUE(comfoair::novusDecodeFrame(frame, sizeof(frame), decoded));
+    TEST_ASSERT_EQUAL(comfoair::NOVUS_FRAME_TEMPS, decoded.type);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 20.0f, decoded.supply_temp);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 5.0f,  decoded.outdoor_temp);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 21.5f, decoded.extract_temp);
+    TEST_ASSERT_FLOAT_WITHIN(0.05f, 7.0f,  decoded.exhaust_temp);
+
+    // Corrupted byte must fail CRC
+    frame[10] ^= 0x01;
+    TEST_ASSERT_FALSE(comfoair::novusCrcOk(frame, sizeof(frame)));
 }
 
 int main(int argc, char** argv) {
@@ -191,5 +285,7 @@ int main(int argc, char** argv) {
     RUN_TEST(test_send_away_days);
     RUN_TEST(test_send_bypass_and_temp_profile_commands);
     RUN_TEST(test_ha_discovery_payloads);
+    RUN_TEST(test_mqtt_and_config_validation);
+    RUN_TEST(test_paul_novus_protocol_decode);
     return UNITY_END();
 }

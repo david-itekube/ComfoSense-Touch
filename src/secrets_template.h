@@ -3,6 +3,7 @@
 // ============================================================================
 #define WIFI_SSID   "*****"
 #define WIFI_PASS   "*****"
+#define WIFI_HOSTNAME "ComfoSense-Touch"
 
 
 // ============================================================================
@@ -153,4 +154,9 @@
 // ============================================================================
 #define CAN_TX_GPIO 2
 #define CAN_RX_GPIO 1
+// Set to true for first bench tests (receives ComfoNet frames without ACK/TX)
+#define CAN_LISTEN_ONLY false
+
+// WiFiManager Setup AP password (when WIFI_SSID is "*****" or portal reopened)
+#define SETUP_AP_PASS "comfoair123"
 

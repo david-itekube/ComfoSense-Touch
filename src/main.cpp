@@ -16,11 +16,14 @@
 #include "board_config.h"  // Auto-detects Touch LCD V3/V4 vs RS485-CAN board
 
 // Configuration
-#include "secrets.h"  // CRITICAL: Must include for MQTT_ENABLED and NTM_* defines
+#include "secrets_loader.h"  // CRITICAL: Must include for MQTT_ENABLED and NTM_* defines
 
 // Your app modules
 #include "wifi/wifi.h"
 #include "comfoair/comfoair.h"
+#if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+#include "comfoair/paul_novus_rs485.h"
+#endif
 #ifndef HEADLESS_BRIDGE
 #include "comfoair/sensor_data.h"
 #include "comfoair/filter_data.h"
@@ -82,6 +85,9 @@ static uint8_t current_io_output_state = 0x0E;
 
 // Your subsystems (common to all targets)
 comfoair::ComfoAir *comfo = nullptr;
+#if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+comfoair::PaulNovusRS485 paulNovusRs485;
+#endif
 comfoair::WiFi *wifi = nullptr;
 comfoair::MQTT *mqtt = nullptr;
 comfoair::OTA *ota = nullptr;
@@ -460,6 +466,20 @@ void setup() {
   // This configures ALL pins (I2C, CAN, Touch) based on detected hardware
   // ========================================================================
   initBoardConfig();
+
+#if defined(HEADLESS_BRIDGE) && defined(RGB_LED_PIN)
+  pinMode(RGB_LED_PWR_PIN, OUTPUT);
+  if (comfoair::getAppConfig().led_enabled) {
+    digitalWrite(RGB_LED_PWR_PIN, HIGH);
+    rgbLedWrite(RGB_LED_PIN, 0, 0, 32); // Blue at boot
+  } else {
+    rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
+    digitalWrite(RGB_LED_PWR_PIN, LOW);
+  }
+#endif
+#if defined(HEADLESS_BRIDGE) && !(defined(MATTER_ENABLED) && MATTER_ENABLED)
+  pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
+#endif
 
 #ifndef HEADLESS_BRIDGE
   // ========================================================================
@@ -890,6 +910,11 @@ void setup() {
   
   // Only initialize network-dependent services if WiFi connected
   if (wifi->isConnected()) {
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+    if (matterBridge) {
+      matterBridge->setup();
+    }
+#endif
     // MQTT setup (required in remote client mode, optional otherwise)
     if (mqtt) {
       mqtt->setup();
@@ -1004,7 +1029,9 @@ void setup() {
     // ============================================================================
     // CAN BUS INITIALIZATION (only in non-remote client mode)
     // ============================================================================
-    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+    #if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+      paulNovusRs485.setup();
+    #elif defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
       Serial.println("CAN bus initialization SKIPPED (Remote Client Mode)");
     #else
       // Initialize CAN bus with MQTT subscriptions if available
@@ -1017,11 +1044,6 @@ void setup() {
     #endif
     
     ota->setup();
-#if defined(MATTER_ENABLED) && MATTER_ENABLED
-    if (matterBridge) {
-      matterBridge->setup();
-    }
-#endif
     
     // TimeManager setup - always needed for NTP time display
     // In remote client mode: NTP only (no device time sync)
@@ -1035,7 +1057,9 @@ void setup() {
   } else {
     Serial.println("No WiFi connection");
     
-    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+    #if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+      paulNovusRs485.setup();
+    #elif defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
       Serial.println("CRITICAL: Remote Client Mode requires WiFi connection!");
       Serial.println("Device will not function without MQTT connectivity");
     #else
@@ -1116,7 +1140,9 @@ void loop() {
   // ============================================================================
   // CAN PROCESSING (only in non-remote client mode)
   // ============================================================================
-  #if !defined(REMOTE_CLIENT_MODE) || !REMOTE_CLIENT_MODE
+  #if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+    paulNovusRs485.loop();
+  #elif !defined(REMOTE_CLIENT_MODE) || !REMOTE_CLIENT_MODE
     // No throttle — comfo->loop() drains all queued RX frames in a while loop.
     // The old 10ms throttle let the 32-frame TWAI RX queue overflow during
     // LVGL redraws (10-50ms), dropping CAN frames from the MVHR.
@@ -1177,6 +1203,54 @@ void loop() {
     if (timeMgr) timeMgr->loop();
 #endif
   }
+
+#if defined(HEADLESS_BRIDGE) && defined(RGB_LED_PIN)
+  // Non-blocking RGB status LED update every 250 ms
+  static unsigned long last_led_ms = 0;
+  static bool last_led_on = true;
+  if (!comfoair::getAppConfig().led_enabled) {
+    if (last_led_on) {
+      last_led_on = false;
+      rgbLedWrite(RGB_LED_PIN, 0, 0, 0);
+      digitalWrite(RGB_LED_PWR_PIN, LOW);
+    }
+  } else if (millis() - last_led_ms >= 250) {
+    if (!last_led_on) {
+      last_led_on = true;
+      digitalWrite(RGB_LED_PWR_PIN, HIGH);
+    }
+    last_led_ms = millis();
+    bool blink_on = ((last_led_ms / 250) % 2) == 0;
+    if (!wifi || !wifi->isConnected()) {
+      rgbLedWrite(RGB_LED_PIN, blink_on ? 32 : 0, 0, 0);          // Red blink: no Wi-Fi
+    } else if (!mqtt || !mqtt->isConnected()) {
+      rgbLedWrite(RGB_LED_PIN, blink_on ? 32 : 0, blink_on ? 16 : 0, 0); // Amber blink: no MQTT
+#if defined(MATTER_ENABLED) && MATTER_ENABLED
+    } else if (matterBridge && !matterBridge->isCommissioned()) {
+      rgbLedWrite(RGB_LED_PIN, 0, 0, blink_on ? 32 : 0);          // Blue blink: Matter pairing
+#endif
+    } else if (!comfo || !comfo->hasReceivedCAN()) {
+      rgbLedWrite(RGB_LED_PIN, 0, 16, 16);                        // Cyan: waiting for CAN
+    } else {
+      rgbLedWrite(RGB_LED_PIN, 0, 12, 0);                         // Dim green: all OK
+    }
+  }
+#endif
+
+#if defined(HEADLESS_BRIDGE) && !(defined(MATTER_ENABLED) && MATTER_ENABLED)
+  // Hold BOOT button 3s to reopen WiFiManager config portal (when Matter is disabled)
+  static unsigned long boot_press_start = 0;
+  if (digitalRead(BOOT_BUTTON_PIN) == LOW) {
+    if (boot_press_start == 0) {
+      boot_press_start = millis();
+    } else if (millis() - boot_press_start >= 3000) {
+      boot_press_start = 0;
+      if (wifi) wifi->startConfigPortal();
+    }
+  } else {
+    boot_press_start = 0;
+  }
+#endif
   
   esp_task_wdt_reset();
 

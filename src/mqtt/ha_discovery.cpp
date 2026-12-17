@@ -1,9 +1,5 @@
 #include "ha_discovery.h"
-#ifdef NATIVE_TEST
-#include <secrets.h>
-#else
-#include "../secrets.h"
-#endif
+#include "../secrets_loader.h"
 #include "../version.h"
 #include <Arduino.h>
 #include <WiFi.h>
@@ -31,14 +27,22 @@ void publishConfig(PubSubClient& client, const char* domain, const char* nodeId,
     snprintf(cuJson, sizeof(cuJson), ",\"configuration_url\":\"http://%s/\"", ip.toString().c_str());
   }
   snprintf(topic, sizeof(topic), "homeassistant/%s/%s/%s/config", domain, nodeId, objectId);
+#if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+#define HA_DEVICE_NAME  "Paul Novus 300 MVHR"
+#define HA_DEVICE_MODEL "Paul Novus 300"
+#else
+#define HA_DEVICE_NAME  "ComfoAir Q MVHR"
+#define HA_DEVICE_MODEL "ComfoAir Q"
+#endif
+
   snprintf(payload, sizeof(payload),
            "{%s,"
            "\"unique_id\":\"%s_%s\","
            "\"availability_topic\":\"%s/status\","
            "\"payload_available\":\"online\","
            "\"payload_not_available\":\"offline\","
-           "\"device\":{\"identifiers\":[\"%s\"],\"name\":\"ComfoAir Q MVHR\","
-           "\"manufacturer\":\"Zehnder\",\"model\":\"ComfoAir Q\","
+           "\"device\":{\"identifiers\":[\"%s\"],\"name\":\"" HA_DEVICE_NAME "\","
+           "\"manufacturer\":\"Zehnder\",\"model\":\"" HA_DEVICE_MODEL "\","
            "\"sw_version\":\"" FIRMWARE_VERSION "\"%s}}",
            bodyJson, nodeId, objectId, MQTT_PREFIX, nodeId, cuJson);
 
@@ -47,7 +51,6 @@ void publishConfig(PubSubClient& client, const char* domain, const char* nodeId,
   }
   count++;
   if (count % 4 == 0) {
-    delay(5);
     client.loop();
   }
 }
@@ -125,6 +128,20 @@ void publishHADiscovery(PubSubClient& client) {
 
   Serial.printf("HA Discovery: Publishing entities for node %s...\n", nodeId);
 
+#if defined(USE_PAUL_NOVUS_RS485) && USE_PAUL_NOVUS_RS485
+  // --- Paul Novus 300 (RS485 read-only) ---
+  pubSensor(client, nodeId, "supply_air_temp",                   "Supply Air Temperature",   "temperature", "°C", "measurement", nullptr,          nullptr,      count);
+  pubSensor(client, nodeId, "outdoor_air_temp",                  "Outdoor Air Temperature",  "temperature", "°C", "measurement", nullptr,          nullptr,      count);
+  pubSensor(client, nodeId, "extract_air_temp",                  "Extract Air Temperature",  "temperature", "°C", "measurement", nullptr,          nullptr,      count);
+  pubSensor(client, nodeId, "exhaust_air_temp",                  "Exhaust Air Temperature",  "temperature", "°C", "measurement", nullptr,          nullptr,      count);
+  pubSensor(client, nodeId, "heat_recovery_efficiency",          "Heat Recovery Efficiency", nullptr,       "%",  "measurement", "mdi:heat-wave",  nullptr,      count);
+  pubSensor(client, nodeId, "bypass_state",                      "Bypass Open",              nullptr,       "%",  "measurement", "mdi:valve",      nullptr,      count);
+  pubSensor(client, nodeId, "fan_speed",                         "Fan Speed Level",          nullptr,       nullptr,"measurement","mdi:fan",       nullptr,      count);
+  pubSensor(client, nodeId, "remaining_days_filter_replacement", "Filter Days Remaining",    nullptr,       "d",  nullptr,       "mdi:air-filter", "diagnostic", count);
+  pubSensor(client, nodeId, "service_hours_total",               "Service Hours Total",      "duration",    "h",  "total_increasing", "mdi:clock-outline", "diagnostic", count);
+  pubSensor(client, nodeId, "fan_runtime_hours",                 "Fan Runtime Hours",        "duration",    "h",  "total_increasing", "mdi:fan-clock",     "diagnostic", count);
+  pubBinarySensor(client, nodeId, "bus",                         "RS485 Bus",                "connectivity","online", "offline", "mdi:bus",        "diagnostic", count);
+#else
   // --- Temperatures ---
   pubSensor(client, nodeId, "extract_air_temp",        "Extract Air Temperature",     "temperature", "°C", "measurement", nullptr, nullptr, count);
   pubSensor(client, nodeId, "exhaust_air_temp",        "Exhaust Air Temperature",     "temperature", "°C", "measurement", nullptr, nullptr, count);
@@ -234,6 +251,26 @@ void publishHADiscovery(PubSubClient& client) {
   pubButton(client, nodeId, "ventilation_supply_only_reset",  "Supply Only Reset",  "mdi:restore",    count);
   pubButton(client, nodeId, "ventilation_extract_only",       "Extract Only (1h)",  "mdi:arrow-left", count);
   pubButton(client, nodeId, "ventilation_extract_only_reset", "Extract Only Reset", "mdi:restore",    count);
+  pubButton(client, nodeId, "refresh",                        "Refresh Data",       "mdi:refresh",    count);
+
+  // --- CAN & Heat Recovery ---
+  pubSensor(client, nodeId, "heat_recovery_efficiency", "Heat Recovery Efficiency", nullptr, "%", "measurement", "mdi:heat-wave", nullptr, count);
+  pubSensor(client, nodeId, "can_rx_total",      "CAN Frames Received", nullptr, nullptr, "total_increasing", "mdi:counter", "diagnostic", count);
+  pubSensor(client, nodeId, "can_bus_off_count", "CAN Bus-Off Errors",  nullptr, nullptr, "total_increasing", "mdi:alert-circle-outline", "diagnostic", count);
+#endif // !USE_PAUL_NOVUS_RS485
+
+  // --- Diagnostics & Device Controls (all bridges) ---
+  pubSensor(client, nodeId, "wifi_rssi", "WiFi Signal", "signal_strength", "dBm", "measurement", nullptr, "diagnostic", count);
+  pubSensor(client, nodeId, "uptime",    "Uptime",      "duration",        "s",   "total_increasing", nullptr, "diagnostic", count);
+  {
+    char body[256];
+    snprintf(body, sizeof(body),
+             "\"name\":\"Restart\",\"command_topic\":\"%s/commands/restart\","
+             "\"payload_press\":\"1\",\"device_class\":\"restart\","
+             "\"entity_category\":\"config\",\"icon\":\"mdi:restart\"",
+             MQTT_PREFIX);
+    publishConfig(client, "button", nodeId, "restart", body, count);
+  }
 
   Serial.printf("HA Discovery: Published %u entities\n", (unsigned)count);
 }

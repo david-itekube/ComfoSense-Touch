@@ -1,0 +1,95 @@
+# Pause temporaire N heures pour ComfoAir Q (logique identique a l'ecran S3)
+# Memorise le mode/vitesse avant pause, passe la VMC a 0, puis restaure a la fin
+# du minuteur (ou immediatement si on reclique sur le bouton pendant la pause).
+#
+# A ajouter en tant que package Home Assistant (homeassistant: packages:)
+# ou a creer via l'interface (Entrees, Scripts, Automatisations).
+
+input_number:
+  vmc_duree_pause:
+    name: VMC Durée Pause
+    icon: mdi:timer-pause-outline
+    min: 1
+    max: 12
+    step: 1
+    initial: 2
+    unit_of_measurement: h
+    mode: slider
+
+input_text:
+  vmc_etat_avant_pause:
+    name: VMC État Avant Pause
+    icon: mdi:history
+    initial: auto
+    min: 0
+    max: 32
+
+timer:
+  vmc_pause_timer:
+    name: VMC Pause Timer
+    icon: mdi:timer-pause-outline
+    duration: "01:00:00"
+    restore: true
+
+script:
+  vmc_pause_temporaire:
+    alias: VMC Pause Temporaire
+    icon: mdi:fan-off
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: timer.vmc_pause_timer
+            state: active
+        then:
+          - action: timer.finish
+            target:
+              entity_id: timer.vmc_pause_timer
+        else:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.vmc_etat_avant_pause
+            data:
+              value: >-
+                {{ 'auto' if is_state('select.comfoair_q_mvhr_operating_mode', 'auto')
+                   else 'manual:' ~ (states('select.comfoair_q_mvhr_fan_speed')
+                   if states('select.comfoair_q_mvhr_fan_speed') in ['1','2','3'] else '2') }}
+          - action: select.select_option
+            target:
+              entity_id: select.comfoair_q_mvhr_fan_speed
+            data:
+              option: "0"
+          - action: timer.start
+            target:
+              entity_id: timer.vmc_pause_timer
+            data:
+              duration: "{{ '%02d:00:00' | format(states('input_number.vmc_duree_pause') | int(2)) }}"
+
+automation:
+  - id: vmc_reprise_fin_de_pause
+    alias: VMC - Reprise fin de pause
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data:
+          entity_id: timer.vmc_pause_timer
+    actions:
+      - if:
+          - condition: state
+            entity_id: input_text.vmc_etat_avant_pause
+            state: auto
+        then:
+          - action: select.select_option
+            target:
+              entity_id: select.comfoair_q_mvhr_operating_mode
+            data:
+              option: auto
+        else:
+          - action: select.select_option
+            target:
+              entity_id: select.comfoair_q_mvhr_fan_speed
+            data:
+              option: >-
+                {{ states('input_text.vmc_etat_avant_pause').split(':')[1]
+                   if ':' in states('input_text.vmc_etat_avant_pause') else '2' }}

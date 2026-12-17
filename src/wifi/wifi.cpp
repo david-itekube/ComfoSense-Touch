@@ -1,4 +1,4 @@
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include "wifi.h"
@@ -7,6 +7,10 @@
 #include "../ui/GUI.h"
 #endif
 #include "../board_config.h"  // For hasDisplay()
+
+#ifndef SETUP_AP_PASS
+#define SETUP_AP_PASS "comfoair123"
+#endif
 
 namespace comfoair {
   
@@ -24,7 +28,23 @@ namespace comfoair {
     Serial.print("WiFi: Connecting to ");
     Serial.println(WIFI_SSID);
     
-    // Register WiFi event handlers BEFORE connecting
+    loadAppConfig();
+
+    // Configure WiFi before connecting
+#ifndef WIFI_HOSTNAME
+#define WIFI_HOSTNAME "ComfoSense-Touch"
+#endif
+    ::WiFi.setHostname(WIFI_HOSTNAME);  // Must be called BEFORE WiFi.mode(WIFI_STA) in Arduino-ESP32 3.x
+    ::WiFi.mode(WIFI_STA);
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+    ::WiFi.STA.setHostname(WIFI_HOSTNAME);
+#endif
+    ::WiFi.persistent(false);           // Don't save WiFi config to flash (reduces wear)
+    ::WiFi.setAutoReconnect(true);      // Enable ESP32's built-in reconnection
+    ::WiFi.setSleep(false);             // Disable WiFi sleep for better reliability
+    ::WiFi.setTxPower(WIFI_POWER_19_5dBm);  // Maximum power for better range
+
+    // Register WiFi event handlers after WiFi.mode() initializes network stack
     if (!wifi_event_registered) {
       ::WiFi.onEvent([this](WiFiEvent_t event, WiFiEventInfo_t info) {
         this->onWiFiEvent(event, info);
@@ -32,58 +52,12 @@ namespace comfoair {
       wifi_event_registered = true;
     }
     
-    // Configure WiFi before connecting
-    ::WiFi.mode(WIFI_STA);
-    ::WiFi.persistent(false);           // Don't save WiFi config to flash (reduces wear)
-    ::WiFi.setAutoReconnect(true);      // Enable ESP32's built-in reconnection
-    ::WiFi.setSleep(false);             // Disable WiFi sleep for better reliability
-    ::WiFi.setTxPower(WIFI_POWER_19_5dBm);  // Maximum power for better range
-    uint8_t mac[6];
-    ::WiFi.macAddress(mac);
-    char host[32];
-    snprintf(host, sizeof(host), "comfoair-%02x%02x%02x", mac[3], mac[4], mac[5]);
-    ::WiFi.setHostname(host);
-    
     // Start connection if WIFI_SSID is configured; otherwise fall back to WiFiManager portal
-    loadAppConfig();
     if (strcmp(WIFI_SSID, "*****") != 0 && strlen(WIFI_SSID) > 0) {
       ::WiFi.begin(WIFI_SSID, WIFI_PASS);
     } else {
       Serial.println("WiFi: WIFI_SSID not set in secrets.h -> starting WiFiManager portal");
-      AppConfig& cfg = getAppConfig();
-      char portBuf[8], txBuf[6], rxBuf[6];
-      snprintf(portBuf, sizeof(portBuf), "%u", cfg.mqtt_port);
-      snprintf(txBuf, sizeof(txBuf), "%d", (int)cfg.can_tx_gpio);
-      snprintf(rxBuf, sizeof(rxBuf), "%d", (int)cfg.can_rx_gpio);
-
-      WiFiManager wm;
-      wm.setConfigPortalTimeout(180);
-      WiFiManagerParameter p_host("mqtt_host", "MQTT Host", cfg.mqtt_host, sizeof(cfg.mqtt_host));
-      WiFiManagerParameter p_port("mqtt_port", "MQTT Port", portBuf, sizeof(portBuf));
-      WiFiManagerParameter p_user("mqtt_user", "MQTT User", cfg.mqtt_user, sizeof(cfg.mqtt_user));
-      WiFiManagerParameter p_pass("mqtt_pass", "MQTT Pass", cfg.mqtt_pass, sizeof(cfg.mqtt_pass));
-      WiFiManagerParameter p_tx("can_tx", "CAN TX GPIO", txBuf, sizeof(txBuf));
-      WiFiManagerParameter p_rx("can_rx", "CAN RX GPIO", rxBuf, sizeof(rxBuf));
-      wm.addParameter(&p_host);
-      wm.addParameter(&p_port);
-      wm.addParameter(&p_user);
-      wm.addParameter(&p_pass);
-      wm.addParameter(&p_tx);
-      wm.addParameter(&p_rx);
-
-      wm.setSaveParamsCallback([&]() {
-        strncpy(cfg.mqtt_host, p_host.getValue(), sizeof(cfg.mqtt_host) - 1);
-        cfg.mqtt_host[sizeof(cfg.mqtt_host) - 1] = '\0';
-        cfg.mqtt_port = (uint16_t)atoi(p_port.getValue());
-        strncpy(cfg.mqtt_user, p_user.getValue(), sizeof(cfg.mqtt_user) - 1);
-        cfg.mqtt_user[sizeof(cfg.mqtt_user) - 1] = '\0';
-        strncpy(cfg.mqtt_pass, p_pass.getValue(), sizeof(cfg.mqtt_pass) - 1);
-        cfg.mqtt_pass[sizeof(cfg.mqtt_pass) - 1] = '\0';
-        cfg.can_tx_gpio = (int8_t)atoi(p_tx.getValue());
-        cfg.can_rx_gpio = (int8_t)atoi(p_rx.getValue());
-        saveAppConfig();
-      });
-      wm.autoConnect("ComfoSense-Setup", "comfoair123");
+      startConfigPortal();
     }
     
     // Start as disconnected
@@ -118,6 +92,43 @@ namespace comfoair {
         connected = false;
         connection_lost_time = millis();
     }
+  }
+
+  void WiFi::startConfigPortal() {
+    AppConfig& cfg = getAppConfig();
+    char portBuf[8], txBuf[6], rxBuf[6];
+    snprintf(portBuf, sizeof(portBuf), "%u", cfg.mqtt_port);
+    snprintf(txBuf, sizeof(txBuf), "%d", (int)cfg.can_tx_gpio);
+    snprintf(rxBuf, sizeof(rxBuf), "%d", (int)cfg.can_rx_gpio);
+
+    WiFiManager wm;
+    wm.setConfigPortalTimeout(180);
+    WiFiManagerParameter p_host("mqtt_host", "MQTT Host", cfg.mqtt_host, sizeof(cfg.mqtt_host));
+    WiFiManagerParameter p_port("mqtt_port", "MQTT Port", portBuf, sizeof(portBuf));
+    WiFiManagerParameter p_user("mqtt_user", "MQTT User", cfg.mqtt_user, sizeof(cfg.mqtt_user));
+    WiFiManagerParameter p_pass("mqtt_pass", "MQTT Pass", cfg.mqtt_pass, sizeof(cfg.mqtt_pass));
+    WiFiManagerParameter p_tx("can_tx", "CAN TX GPIO", txBuf, sizeof(txBuf));
+    WiFiManagerParameter p_rx("can_rx", "CAN RX GPIO", rxBuf, sizeof(rxBuf));
+    wm.addParameter(&p_host);
+    wm.addParameter(&p_port);
+    wm.addParameter(&p_user);
+    wm.addParameter(&p_pass);
+    wm.addParameter(&p_tx);
+    wm.addParameter(&p_rx);
+
+    wm.setSaveParamsCallback([&]() {
+      strncpy(cfg.mqtt_host, p_host.getValue(), sizeof(cfg.mqtt_host) - 1);
+      cfg.mqtt_host[sizeof(cfg.mqtt_host) - 1] = '\0';
+      cfg.mqtt_port = (uint16_t)atoi(p_port.getValue());
+      strncpy(cfg.mqtt_user, p_user.getValue(), sizeof(cfg.mqtt_user) - 1);
+      cfg.mqtt_user[sizeof(cfg.mqtt_user) - 1] = '\0';
+      strncpy(cfg.mqtt_pass, p_pass.getValue(), sizeof(cfg.mqtt_pass) - 1);
+      cfg.mqtt_pass[sizeof(cfg.mqtt_pass) - 1] = '\0';
+      cfg.can_tx_gpio = (int8_t)atoi(p_tx.getValue());
+      cfg.can_rx_gpio = (int8_t)atoi(p_rx.getValue());
+      saveAppConfig();
+    });
+    wm.startConfigPortal("ComfoSense-Setup", SETUP_AP_PASS);
   }
 
   void WiFi::onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {

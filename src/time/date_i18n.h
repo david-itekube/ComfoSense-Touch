@@ -63,4 +63,34 @@ static inline void formatLocalizedFilterText(int days, char* out, size_t out_sz)
     std::snprintf(out, out_sz, "%s\n%d %s", sel->word, days, sel->unit);
 }
 
+enum UiTextKey {
+    UI_SETTINGS = 0,
+    UI_SENSORS,
+    UI_HOME,
+    UI_TEMPERATURES,
+    UI_HUMIDITY,
+    UI_FANS,
+    UI_ENERGY
+};
+
+static inline const char* uiText(UiTextKey key) {
+    struct UiLang { const char* code; const char* t[7]; };
+    static const UiLang langs[] = {
+        { "fr", { "REGLAGES", "CAPTEURS", "ACCUEIL", "TEMPERATURES", "HUMIDITE", "VENTILATEURS", "ENERGIE & ETAT" } },
+        { "en", { "SETTINGS", "SENSORS",  "HOME",    "TEMPERATURES", "HUMIDITY", "FANS",         "ENERGY & STATE" } },
+        { "nl", { "INSTELL.", "SENSOREN", "HOME",    "TEMPERATUREN", "VOCHTIGH.", "VENTILATOREN","ENERGIE & STAAT" } },
+        { "de", { "EINSTELL.", "SENSOREN","START",   "TEMPERATUREN", "FEUCHTE",  "LUEFTER",      "ENERGIE & STATUS" } },
+        { "es", { "AJUSTES",  "SENSORES", "INICIO",  "TEMPERATURAS", "HUMEDAD",  "VENTILADORES", "ENERGIA & ESTADO" } },
+        { "it", { "IMPOST.",  "SENSORI",  "HOME",    "TEMPERATURE",  "UMIDITA",  "VENTOLE",      "ENERGIA & STATO" } }
+    };
+    const UiLang* sel = &langs[0];
+    for (size_t i = 0; i < sizeof(langs) / sizeof(langs[0]); i++) {
+        if (std::strcmp(DATE_LANG, langs[i].code) == 0) {
+            sel = &langs[i];
+            break;
+        }
+    }
+    return (key >= 0 && key < 7) ? sel->t[key] : "";
+}
+
 #endif // DATE_I18N_H

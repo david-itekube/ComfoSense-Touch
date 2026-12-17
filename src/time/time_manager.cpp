@@ -1,7 +1,7 @@
 #include "time_manager.h"
 #include "../comfoair/comfoair.h"
 #include "../ui/GUI.h"
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include "date_i18n.h"
 #include <WiFi.h>
 #include <time.h>

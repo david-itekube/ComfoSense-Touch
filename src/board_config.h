@@ -16,7 +16,7 @@
 
 #include <Arduino.h>
 #include <Wire.h>
-#include "secrets.h"
+#include "secrets_loader.h"
 #include "config/app_config.h"
 
 // =============================================================================
@@ -183,6 +183,30 @@ inline BoardType detectBoard() {
 #else
 #define BOOT_BUTTON_PIN 0
 #endif
+#endif
+
+// M5Stack NanoC6 onboard WS2812 RGB status LED
+#if CONFIG_IDF_TARGET_ESP32C6
+#ifndef RGB_LED_PIN
+#define RGB_LED_PIN 20
+#endif
+#ifndef RGB_LED_PWR_PIN
+#define RGB_LED_PWR_PIN 19
+#endif
+#endif
+
+// RS485 pins for Zehnder Paul Novus 300 read-only bridge (M5Stack Unit RS485-ISO U094 on Grove)
+#ifndef RS485_TX_GPIO
+#define RS485_TX_GPIO 1
+#endif
+#ifndef RS485_RX_GPIO
+#define RS485_RX_GPIO 2
+#endif
+#ifndef RS485_DERE_GPIO
+#define RS485_DERE_GPIO -1  // -1 = auto-direction (U094), >=0 = forced LOW (RX only)
+#endif
+#ifndef RS485_BAUD
+#define RS485_BAUD 9600
 #endif
 
 // Initialize board detection - CALL THIS FIRST IN setup()!

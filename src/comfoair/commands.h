@@ -1,7 +1,7 @@
 #ifndef COMFOCOMMANDS_H
 #define COMFOCOMMANDS_H
 #ifndef NATIVE_TEST
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #endif
 
 #define CMD_ventilation_level_0             { 0x84, 0x15, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00 }

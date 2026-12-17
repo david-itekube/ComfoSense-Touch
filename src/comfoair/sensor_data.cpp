@@ -1,4 +1,5 @@
 #include "sensor_data.h"
+#include "../config/validation.h"
 #include "../ui/GUI.h"
 #include "../board_config.h"  // For hasDisplay()
 
@@ -197,8 +198,15 @@ void SensorDataManager::updateDisplay() {
              sup_flow, exh_flow, sup_duty, exh_duty);
     lv_label_set_text(GUI_Label__sensors__fans, buf);
 
-    snprintf(buf, sizeof(buf), "Conso: %s W\nAnnee: %s kWh\nChauf evite: %s W\nBypass: %s%%\nFiltre: %s j",
-             power_w, power_ytd, ah_w, bypass_pct, filter_days);
+    float eta = 0.0f;
+    char eta_str[12] = "--";
+    float exh_val = atof(exhaust_temp);
+    if (exhaust_temp[0] != '-' &&
+        computeHeatRecoveryEfficiency(current_data.inside_temp, current_data.outside_temp, exh_val, eta)) {
+        snprintf(eta_str, sizeof(eta_str), "%.0f%%", eta);
+    }
+    snprintf(buf, sizeof(buf), "Conso: %s W\nChauf evite: %s W\nRendement: %s\nBypass: %s%%\nFiltre: %s j",
+             power_w, ah_w, eta_str, bypass_pct, filter_days);
     lv_label_set_text(GUI_Label__sensors__energy, buf);
     
     Serial.println("SensorDataManager: Display refresh requested (Strategy 5)");

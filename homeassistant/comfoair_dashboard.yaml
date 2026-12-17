@@ -1,0 +1,263 @@
+# Tableau de bord Home Assistant (Lovelace - vue Sections) pour ComfoSense-Touch
+# A importer dans : Parametres -> Tableaux de bord -> Ajouter -> Editeur YAML
+# Necessite les entites creees par MQTT Discovery + homeassistant/pause_temporaire.yaml
+
+title: VMC ComfoAir Q
+views:
+  - title: VMC ComfoAir Q
+    path: vmc
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Flux d'air (T° & HR)
+            icon: mdi:air-filter
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_outdoor_air_temperature
+            name: Air extérieur
+            icon: mdi:weather-windy
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_outdoor_air_humidity
+            name: HR extérieur
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_post_heater_temp_after
+            name: Air soufflé
+            icon: mdi:home-import-outline
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_supply_air_humidity
+            name: HR soufflé
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_extract_air_temperature
+            name: Air extrait
+            icon: mdi:home-export-outline
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_extract_air_humidity
+            name: HR extrait
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_exhaust_air_temperature
+            name: Air rejeté
+            icon: mdi:weather-fog
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_exhaust_air_humidity
+            name: HR rejeté
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+          - type: heading
+            heading: Énergie & Débits
+            icon: mdi:flash
+          - type: gauge
+            entity: sensor.comfoair_q_mvhr_heat_recovery_efficiency
+            name: Rendement
+            min: 0
+            max: 100
+            severity:
+              green: 65
+              yellow: 40
+              red: 0
+            grid_options:
+              columns: 6
+              rows: 2
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_power_consumption
+            name: Puissance
+            icon: mdi:flash
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_avoided_heating_power
+            name: Chauffage évité
+            icon: mdi:radiator
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_supply_fan_flow
+            name: Débit soufflage
+            icon: mdi:fan-chevron-up
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.comfoair_q_mvhr_exhaust_fan_flow
+            name: Débit extraction
+            icon: mdi:fan-chevron-down
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: input_number.vmc_duree_pause
+            name: Durée pause
+            features:
+              - type: numeric-input
+                style: buttons
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: script.vmc_pause_temporaire
+            name: Pause / Reprendre
+            icon: mdi:fan-off
+            tap_action:
+              action: perform-action
+              perform_action: script.vmc_pause_temporaire
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: timer.vmc_pause_timer
+            name: Reprise dans
+            visibility:
+              - condition: state
+                entity: timer.vmc_pause_timer
+                state: active
+            grid_options:
+              columns: full
+          - type: horizontal-stack
+            grid_options:
+              columns: full
+            cards:
+              - type: button
+                entity: button.comfoair_q_mvhr_boost_10_min
+                name: Boost 10m
+                icon: mdi:fan-plus
+              - type: button
+                entity: button.comfoair_q_mvhr_boost_30_min
+                name: Boost 30m
+                icon: mdi:fan-plus
+              - type: button
+                entity: button.comfoair_q_mvhr_boost_end
+                name: Stop Boost
+                icon: mdi:fan-off
+      - type: grid
+        cards:
+          - type: heading
+            heading: Ventilation & Modes
+            icon: mdi:fan
+          - type: tile
+            entity: fan.comfoair_q_mvhr_ventilation
+            name: Ventilation
+            features:
+              - type: fan-speed
+              - type: fan-preset-modes
+            grid_options:
+              columns: full
+          - type: entities
+            grid_options:
+              columns: full
+            entities:
+              - entity: select.comfoair_q_mvhr_fan_speed
+                name: Vitesse manuelle
+              - entity: select.comfoair_q_mvhr_operating_mode
+                name: Mode
+              - entity: select.comfoair_q_mvhr_bypass_mode
+                name: Mode Bypass
+              - entity: select.comfoair_q_mvhr_temperature_profile
+                name: Profil température
+              - entity: sensor.comfoair_q_mvhr_target_temperature
+                name: Consigne
+          - type: heading
+            heading: État & Alertes
+            icon: mdi:information-outline
+          - type: entities
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.comfoair_q_mvhr_bypass_open
+                name: Bypass ouvert
+              - entity: sensor.comfoair_q_mvhr_filter_days_remaining
+                name: Filtre restant
+              - entity: binary_sensor.comfoair_q_mvhr_can_bus
+                name: Bus CAN
+              - entity: binary_sensor.comfoair_q_mvhr_filter_alarm
+                name: Alarme filtre
+              - entity: binary_sensor.comfoair_q_mvhr_system_warning
+                name: Avertissement système
+              - entity: sensor.comfoair_q_mvhr_wifi_signal
+                name: Signal Wi-Fi
+          - type: heading
+            heading: Vacances / Absences
+            icon: mdi:beach
+          - type: entities
+            grid_options:
+              columns: full
+            entities:
+              - entity: input_boolean.vmc_absent_prochain_week_end
+                name: Absent le prochain week-end
+              - entity: input_datetime.vmc_heure_retour_week_end
+                name: Heure retour dimanche
+              - entity: input_boolean.vmc_plage_vacances_active
+                name: Activer plage vacances
+              - entity: input_datetime.vmc_debut_vacances
+                name: Début vacances
+              - entity: input_datetime.vmc_fin_vacances
+                name: Fin vacances
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Suivi des flux (24h / 1 semaine / 1 mois)
+            icon: mdi:chart-line
+          - type: history-graph
+            title: Flux 24h
+            hours_to_show: 24
+            entities:
+              - entity: sensor.comfoair_q_mvhr_outdoor_air_temperature
+                name: Air extérieur
+                color: "#38bdf8"
+              - entity: sensor.comfoair_q_mvhr_post_heater_temp_after
+                name: Air soufflé
+                color: "#22c55e"
+              - entity: sensor.comfoair_q_mvhr_extract_air_temperature
+                name: Air extrait
+                color: "#f59e0b"
+              - entity: sensor.comfoair_q_mvhr_exhaust_air_temperature
+                name: Air rejeté
+                color: "#ef4444"
+            grid_options:
+              columns: 8
+              rows: 4
+          - type: statistics-graph
+            title: Flux 1 semaine
+            days_to_show: 7
+            period: hour
+            chart_type: line
+            stat_types:
+              - mean
+            entities:
+              - sensor.comfoair_q_mvhr_outdoor_air_temperature
+              - sensor.comfoair_q_mvhr_post_heater_temp_after
+              - sensor.comfoair_q_mvhr_extract_air_temperature
+              - sensor.comfoair_q_mvhr_exhaust_air_temperature
+            grid_options:
+              columns: 8
+              rows: 4
+          - type: statistics-graph
+            title: Flux 1 mois
+            days_to_show: 30
+            period: day
+            chart_type: line
+            stat_types:
+              - mean
+            entities:
+              - sensor.comfoair_q_mvhr_outdoor_air_temperature
+              - sensor.comfoair_q_mvhr_post_heater_temp_after
+              - sensor.comfoair_q_mvhr_extract_air_temperature
+              - sensor.comfoair_q_mvhr_exhaust_air_temperature
+            grid_options:
+              columns: 8
+              rows: 4

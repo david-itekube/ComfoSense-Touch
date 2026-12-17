@@ -1,5 +1,5 @@
 #include "app_config.h"
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include <Preferences.h>
 #include <string.h>
 
@@ -8,6 +8,9 @@
 #endif
 #ifndef CAN_RX_GPIO
 #define CAN_RX_GPIO 1
+#endif
+#ifndef CAN_LISTEN_ONLY
+#define CAN_LISTEN_ONLY false
 #endif
 
 namespace comfoair {
@@ -18,7 +21,9 @@ static AppConfig g_cfg = {
   MQTT_USER,
   MQTT_PASS,
   CAN_TX_GPIO,
-  CAN_RX_GPIO
+  CAN_RX_GPIO,
+  CAN_LISTEN_ONLY,
+  true
 };
 static bool g_cfg_loaded = false;
 
@@ -48,6 +53,8 @@ void loadAppConfig() {
   g_cfg.mqtt_port   = prefs.getUShort("mqtt_port", MQTT_PORT);
   g_cfg.can_tx_gpio = prefs.getChar("can_tx", CAN_TX_GPIO);
   g_cfg.can_rx_gpio = prefs.getChar("can_rx", CAN_RX_GPIO);
+  g_cfg.can_listen_only = prefs.getBool("can_listen", CAN_LISTEN_ONLY);
+  g_cfg.led_enabled = prefs.getBool("led_en", true);
   prefs.end();
 }
 
@@ -62,6 +69,8 @@ void saveAppConfig() {
   prefs.putString("mqtt_pass", g_cfg.mqtt_pass);
   prefs.putChar("can_tx", g_cfg.can_tx_gpio);
   prefs.putChar("can_rx", g_cfg.can_rx_gpio);
+  prefs.putBool("can_listen", g_cfg.can_listen_only);
+  prefs.putBool("led_en", g_cfg.led_enabled);
   prefs.end();
 }
 

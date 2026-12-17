@@ -2,7 +2,7 @@
 #include "comfoair.h"
 #include "../ui/GUI.h"
 #include "../mqtt/mqtt.h"
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include "../board_config.h"  // For hasDisplay()
 
 // C wrapper functions to interface with C GUI events

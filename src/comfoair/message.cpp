@@ -382,6 +382,16 @@ namespace comfoair {
     return requestRTR(0x0010C041, "temp profile (PDOID 67)");
   }
 
+  bool ComfoMessage::requestFanSpeed() {
+    return requestRTR(0x00104041, "fan speed (PDOID 65)");
+  }
+
+  bool ComfoMessage::requestPDO(uint16_t pdoid) {
+    char label[20];
+    snprintf(label, sizeof(label), "PDOID %u", (unsigned)pdoid);
+    return requestRTR(((uint32_t)pdoid << 14) | 0x41, label);
+  }
+
   bool ComfoMessage::setTime(uint32_t secondsSince2000) {
     Serial.printf("ComfoMessage: Setting device time to %u seconds since 2000-01-01\n", secondsSince2000);
 

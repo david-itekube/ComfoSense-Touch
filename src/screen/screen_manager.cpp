@@ -1,6 +1,6 @@
 #include "screen_manager.h"
 #include "../board_config.h"
-#include "../secrets.h"
+#include "../secrets_loader.h"
 #include <time.h>
 
 #include "../serial_logger.h"

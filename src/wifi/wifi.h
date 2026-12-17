@@ -11,6 +11,7 @@ namespace comfoair {
       void loop();
       bool isConnected();
       void updateWiFiIcon();
+      void startConfigPortal();
       int8_t getSignalStrength();  // Returns RSSI in dBm
       
     private:

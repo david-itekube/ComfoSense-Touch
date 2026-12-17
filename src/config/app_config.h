@@ -12,6 +12,8 @@ struct AppConfig {
   char mqtt_pass[64];
   int8_t can_tx_gpio;
   int8_t can_rx_gpio;
+  bool can_listen_only;
+  bool led_enabled;
 };
 
 AppConfig& getAppConfig();

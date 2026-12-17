@@ -2,7 +2,7 @@
 #define FILTER_DATA_H
 
 #include <Arduino.h>
-#include "../secrets.h"
+#include "../secrets_loader.h"
 
 namespace comfoair {
 

@@ -11,7 +11,9 @@
 #include "../matter/matter_bridge.h"
 #endif
 #include "../mqtt/mqtt.h"
-#include "../secrets.h"
+#include "../config/validation.h"
+#include "../secrets_loader.h"
+#include <WiFi.h>
 
 #include "../serial_logger.h"
 #undef Serial
@@ -254,6 +256,23 @@ namespace comfoair {
     #endif
   }
 
+  void ComfoAir::requestFanSpeed() {
+    #if defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE
+      Serial.println("ComfoAir: requestFanSpeed() not supported in Remote Client Mode");
+    #else
+      Serial.println("ComfoAir: Requesting fan speed via CAN...");
+      comfoMessage.requestFanSpeed();
+    #endif
+  }
+
+  void ComfoAir::refreshSlowData() {
+    #if !(defined(REMOTE_CLIENT_MODE) && REMOTE_CLIENT_MODE)
+      Serial.println("ComfoAir: Refreshing all slow PDOs via CAN...");
+      slow_data_step = 1;
+      last_slow_data_step_time = millis() - 500;
+    #endif
+  }
+
   void ComfoAir::setup() {
 
     
@@ -333,57 +352,67 @@ namespace comfoair {
               Serial.printf("  Sending command to MVHR\n");
 
               this->last_fan_speed_command_time = now;
-              return this->comfoMessage.sendCommand(otherBuf);
+              bool ok = this->comfoMessage.sendCommand(otherBuf);
+              if (ok && slow_data_step == 0) {
+                slow_data_step = 15; // Last entry in kSlowPdos[] = PDOID 65 (fan_speed)
+                last_slow_data_step_time = now + 1500; // 1.5s + 0.5s = 2s delay
+              }
+              return ok;
             }
           });
           
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "set_mode", [this](char const * _1,uint8_t const * _2, int _3) {
-            if (_3 >= 4 && memcmp("auto", _2, 4) == 0) {
-              Serial.print("Received: ");
-              Serial.println(_1);
-              return this->comfoMessage.sendCommand("auto");
-            } else if (_3 >= 6 && memcmp("manual", _2, 6) == 0) {
-              return this->comfoMessage.sendCommand("manual");
-            } else {
+            const char* cmd = parseSetMode(_2, _3);
+            if (!cmd) {
               Serial.printf("MQTT: Invalid set_mode payload (len=%d)\n", _3);
               return false;
             }
+            Serial.print("Received: ");
+            Serial.println(_1);
+            return this->comfoMessage.sendCommand(cmd);
           });
 
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "away_days", [this](char const * _1, uint8_t const * _2, int _3) {
             (void)_1;
-            if (_3 <= 0 || _3 >= 8) {
+            uint16_t days = 0;
+            if (!parseAwayDays(_2, _3, days)) {
               Serial.printf("MQTT: Invalid away_days payload (len=%d)\n", _3);
               return false;
             }
-            char buf[8];
-            memcpy(buf, _2, _3);
-            buf[_3] = '\0';
-            char* endptr = nullptr;
-            long days = strtol(buf, &endptr, 10);
-            if (endptr == buf || *endptr != '\0' || days < 0 || days > 365) {
-              Serial.printf("MQTT: Invalid away_days value '%s'\n", buf);
-              return false;
-            }
-            return this->comfoMessage.sendAwayDays((uint16_t)days);
+            return this->comfoMessage.sendAwayDays(days);
           });
 
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "set_bypass_mode", [this](char const * _1, uint8_t const * _2, int _3) {
             (void)_1;
-            if (_3 >= 4 && memcmp("auto", _2, 4) == 0) return this->comfoMessage.sendCommand("bypass_auto");
-            if (_3 >= 9 && memcmp("activated", _2, 9) == 0) return this->comfoMessage.sendCommand("bypass_activate_1h");
-            if (_3 >= 11 && memcmp("deactivated", _2, 11) == 0) return this->comfoMessage.sendCommand("bypass_deactivate_1h");
-            Serial.printf("MQTT: Invalid set_bypass_mode payload (len=%d)\n", _3);
-            return false;
+            const char* cmd = parseBypassMode(_2, _3);
+            if (!cmd) {
+              Serial.printf("MQTT: Invalid set_bypass_mode payload (len=%d)\n", _3);
+              return false;
+            }
+            return this->comfoMessage.sendCommand(cmd);
           });
 
           mqtt->subscribeTo(MQTT_PREFIX "/commands/" "set_temp_profile", [this](char const * _1, uint8_t const * _2, int _3) {
             (void)_1;
-            if (_3 >= 4 && memcmp("auto", _2, 4) == 0) return this->comfoMessage.sendCommand("temp_profile_normal");
-            if (_3 >= 4 && memcmp("cold", _2, 4) == 0) return this->comfoMessage.sendCommand("temp_profile_cool");
-            if (_3 >= 4 && memcmp("warm", _2, 4) == 0) return this->comfoMessage.sendCommand("temp_profile_warm");
-            Serial.printf("MQTT: Invalid set_temp_profile payload (len=%d)\n", _3);
-            return false;
+            const char* cmd = parseTempProfile(_2, _3);
+            if (!cmd) {
+              Serial.printf("MQTT: Invalid set_temp_profile payload (len=%d)\n", _3);
+              return false;
+            }
+            return this->comfoMessage.sendCommand(cmd);
+          });
+
+          mqtt->subscribeTo(MQTT_PREFIX "/commands/" "refresh", [this](char const * _1, uint8_t const * _2, int _3) {
+            (void)_1; (void)_2; (void)_3;
+            this->refreshSlowData();
+            return true;
+          });
+
+          mqtt->subscribeTo(MQTT_PREFIX "/commands/" "restart", [](char const * _1, uint8_t const * _2, int _3) {
+            (void)_1; (void)_2; (void)_3;
+            Serial.println("MQTT: Restart command received -> rebooting");
+            ESP.restart();
+            return true;
           });
              Serial.println("MQTT subscriptions complete");
 
@@ -422,20 +451,22 @@ namespace comfoair {
         slow_data_request_initialized = true;
       }
 
-      // Non-blocking slow data requests: one request every 2s via state machine
+      // Non-blocking slow data requests: one request every 500ms via state machine
+      // Last entry (index 14 -> step 15) is PDOID 65 (fan_speed) for quick post-command poll
       {
+        static const uint16_t kSlowPdos[] = {
+          192, 212, 66, 49, 67, 227, 117, 118, 129, 130, 16, 216, 217, 218, 65
+        };
+        static const uint8_t kSlowPdoCount = sizeof(kSlowPdos) / sizeof(kSlowPdos[0]);
         unsigned long now_ms = millis();
         if (slow_data_step > 0) {
-          // State machine in progress — send next request after 2s gap
-          if (now_ms - last_slow_data_step_time >= 2000) {
-            switch (slow_data_step) {
-              case 1: requestTargetTemp(); break;
-              case 2: requestBypassStatus(); break;
-              case 3: requestOperatingMode(); break;
-              case 4: requestTempProfile(); break;
+          // State machine in progress — send next request after 500ms gap
+          if (now_ms >= last_slow_data_step_time && (now_ms - last_slow_data_step_time >= 500)) {
+            if (slow_data_step <= kSlowPdoCount) {
+              comfoMessage.requestPDO(kSlowPdos[slow_data_step - 1]);
             }
             last_slow_data_step_time = now_ms;
-            if (slow_data_step >= 4) {
+            if (slow_data_step >= kSlowPdoCount) {
               slow_data_step = 0;  // Cycle complete
               last_slow_data_request = now_ms;
               Serial.println("ComfoAir: Slow data request cycle complete");
@@ -446,9 +477,9 @@ namespace comfoair {
         } else if (slow_data_request_initialized && now_ms - last_slow_data_request >= 600000) {  // 10 min
           // Time to start a new cycle
           Serial.println("ComfoAir: Starting slow data request cycle (non-blocking)...");
-          requestFilterDays();
+          comfoMessage.requestPDO(kSlowPdos[0]);
           last_slow_data_step_time = now_ms;
-          slow_data_step = 1;
+          slow_data_step = 2;
         }
       }
       
@@ -580,6 +611,65 @@ namespace comfoair {
           // Always track current_fan_speed for MQTT echo deduplication (even in HEADLESS_BRIDGE)
           if (strcmp(decoded_name, "fan_speed") == 0) {
             current_fan_speed = atoi(decoded_val);
+            telemetry.fan_speed = current_fan_speed;
+            telemetry.has_fan_speed = true;
+          } else if (strcmp(decoded_name, "extract_air_temp") == 0) {
+            telemetry.extract_temp = (float)atof(decoded_val);
+            telemetry.has_extract_temp = true;
+          } else if (strcmp(decoded_name, "outdoor_air_temp") == 0) {
+            telemetry.outdoor_temp = (float)atof(decoded_val);
+            telemetry.has_outdoor_temp = true;
+          } else if (strcmp(decoded_name, "exhaust_air_temp") == 0) {
+            telemetry.exhaust_temp = (float)atof(decoded_val);
+            telemetry.has_exhaust_temp = true;
+          } else if (strcmp(decoded_name, "extract_air_humidity") == 0) {
+            telemetry.extract_hum = (float)atof(decoded_val);
+            telemetry.has_extract_hum = true;
+          } else if (strcmp(decoded_name, "outdoor_air_humidity") == 0) {
+            telemetry.outdoor_hum = (float)atof(decoded_val);
+            telemetry.has_outdoor_hum = true;
+          } else if (strcmp(decoded_name, "bypass_state") == 0) {
+            telemetry.bypass_state = atoi(decoded_val);
+            telemetry.has_bypass = true;
+          } else if (strcmp(decoded_name, "remaining_days_filter_replacement") == 0) {
+            telemetry.filter_days = atoi(decoded_val);
+            telemetry.has_filter = true;
+          } else {
+            // Update alerts bitmask for /status web dashboard
+            bool is_active = (strcmp(decoded_val, "ACTIVE") == 0 ||
+                              strcmp(decoded_val, "REPLACE") == 0 ||
+                              strcmp(decoded_val, "WARNING") == 0);
+            int bit = -1;
+            if (strcmp(decoded_name, "error_overheating") == 0) bit = 0;
+            else if (strcmp(decoded_name, "error_temp_sensor_p_oda") == 0) bit = 1;
+            else if (strcmp(decoded_name, "error_preheat_location") == 0) bit = 2;
+            else if (strcmp(decoded_name, "error_ext_pressure_eha") == 0) bit = 3;
+            else if (strcmp(decoded_name, "error_ext_pressure_sup") == 0) bit = 4;
+            else if (strcmp(decoded_name, "error_tempcontrol_p_oda") == 0) bit = 5;
+            else if (strcmp(decoded_name, "error_tempcontrol_sup") == 0) bit = 6;
+            else if (strcmp(decoded_name, "alarm_filter") == 0) bit = 7;
+            else if (strcmp(decoded_name, "warning_system") == 0) bit = 8;
+            if (bit >= 0) {
+              if (is_active) telemetry.alerts_mask |= (1u << bit);
+              else telemetry.alerts_mask &= ~(1u << bit);
+            }
+          }
+
+          // Recompute extract-side heat recovery efficiency when temps change
+          if (telemetry.has_extract_temp && telemetry.has_outdoor_temp && telemetry.has_exhaust_temp &&
+              (strcmp(decoded_name, "extract_air_temp") == 0 ||
+               strcmp(decoded_name, "outdoor_air_temp") == 0 ||
+               strcmp(decoded_name, "exhaust_air_temp") == 0)) {
+            float eta = 0.0f;
+            if (computeHeatRecoveryEfficiency(telemetry.extract_temp, telemetry.outdoor_temp, telemetry.exhaust_temp, eta)) {
+              telemetry.heat_recovery_eff = eta;
+              telemetry.has_efficiency = true;
+              if (mqtt && mqtt->isConnected()) {
+                char etaBuf[16];
+                snprintf(etaBuf, sizeof(etaBuf), "%.1f", eta);
+                mqtt->writeToTopic(MQTT_PREFIX "/heat_recovery_efficiency", etaBuf, false);
+              }
+            }
           }
 
 #if defined(MATTER_ENABLED) && MATTER_ENABLED
@@ -702,6 +792,45 @@ namespace comfoair {
         can_bus_online = false;
         mqtt->writeToTopic(MQTT_PREFIX "/bus", "offline", true);
       }
+
+      // Publish diagnostic RSSI, uptime, and CAN counters every 60 seconds
+      static unsigned long last_diag_pub = 0;
+      if (mqtt && mqtt->isConnected() && (millis() - last_diag_pub >= 60000)) {
+        last_diag_pub = millis();
+        char diagBuf[16];
+        snprintf(diagBuf, sizeof(diagBuf), "%d", (int)WiFi.RSSI());
+        mqtt->writeToTopic(MQTT_PREFIX "/wifi_rssi", diagBuf, false);
+        snprintf(diagBuf, sizeof(diagBuf), "%lu", millis() / 1000UL);
+        mqtt->writeToTopic(MQTT_PREFIX "/uptime", diagBuf, false);
+        snprintf(diagBuf, sizeof(diagBuf), "%lu", (unsigned long)CAN0.getRxTotal());
+        mqtt->writeToTopic(MQTT_PREFIX "/can_rx_total", diagBuf, false);
+        snprintf(diagBuf, sizeof(diagBuf), "%lu", (unsigned long)CAN0.getBusOffCount());
+        mqtt->writeToTopic(MQTT_PREFIX "/can_bus_off_count", diagBuf, false);
+      }
     #endif
+  }
+
+  uint32_t ComfoAir::getCanRxTotal() const {
+#if !defined(REMOTE_CLIENT_MODE) || !REMOTE_CLIENT_MODE
+    return CAN0.getRxTotal();
+#else
+    return 0;
+#endif
+  }
+
+  uint32_t ComfoAir::getCanRxDropped() const {
+#if !defined(REMOTE_CLIENT_MODE) || !REMOTE_CLIENT_MODE
+    return CAN0.getRxDropped();
+#else
+    return 0;
+#endif
+  }
+
+  uint32_t ComfoAir::getCanBusOffCount() const {
+#if !defined(REMOTE_CLIENT_MODE) || !REMOTE_CLIENT_MODE
+    return CAN0.getBusOffCount();
+#else
+    return 0;
+#endif
   }
 }

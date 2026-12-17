@@ -1,16 +1,34 @@
 # Zehnder Comfoair Q350 MQTT bridge + Touch Screen
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/vincentmakes)  
 
-## Beta release — v1.6.0-beta.1 (2026-12-14)
+## Beta release — v1.6.0-beta.2 (2026-12-14)
 Latest changes on `main`:
-- **Home Assistant MQTT Discovery**: automatic device registration (`ComfoAir Q MVHR`) with sensors, binary sensors (including CAN bus connectivity `comfoair/bus`), `fan`, `select`s (`fan_speed`, `operating_mode`, `bypass_mode`, `temp_profile`), `away_days` number, and boost/unbalance buttons — no manual YAML required.
+- **ESP32-S3 Touch Screen (`[env:esp32s3]`)**:
+  - `AUTO` ventilation button synced with `operating_mode`, and `MIN 2H` (`LOW 2H`) button (fan speed 1 for 2 hours, then restores previous mode).
+  - Away mode suitcase button (orange when active) opening a modal popup to set away days (`1–30 d` or cancel) via CAN RMI (`0x84 15 01 0B`) and MQTT (`comfoair/commands/away_days`).
+  - Clickable warning triangle opening an `ALERTES VMC` modal listing active errors and filter warnings.
+  - Second screen (`REGLAGES`): manual Night Time Mode override, brightness slider, POSIX timezone selector, bypass status indicator, and bypass commands (`AUTO`, `OUVRIR 1H`, `FERMER 1H`).
+  - Third screen (`CAPTEURS`): grouped view for temperatures, humidity, fans/airflow, energy, filter, and bypass status.
+  - Status icons (NTP clock + MQTT status) next to Wi-Fi, localized filter display (`Filtre XX j`) with dynamic color thresholds (white >= 10 d, orange < 10 d, red <= 0 d), and `>` menu navigation button.
+  - Full French UI (`MIN 2H`, `NORMAL/FROID/CHAUD`, `REGLAGES`, `CAPTEURS`) + configurable `DATE_LANG` in `secrets.h` (`fr`, `en`, `nl`, `de`, `es`, `it`).
+  - Automatic CAN → MQTT fallback if no CAN frame is received within 10 s of boot, thread-safe LVGL Wi-Fi icon updates, GT911 resilience (boot continues without touch on init error, migrated to `getTouchPoints()`), and LVGL SDL2 PC simulator (`pio run -e sim_ui`).
+- **Home Assistant MQTT Discovery (non-blocking)**: automatic device registration (`ComfoAir Q MVHR`) with sensors, binary sensors (including CAN bus connectivity `comfoair/bus`), `fan`, `select`s (`fan_speed`, `operating_mode`, `bypass_mode`, `temp_profile`), `away_days` number, boost/unbalance buttons, and diagnostics (`wifi_rssi`, `uptime`, `restart` button) — no manual YAML required.
 - **M5Stack NanoC6 (ESP32-C6) headless bridge**: dedicated `[env:nanoc6]` (with Matter, 4 MB flash, `NO_OTA=1` — flash via USB-C) and `[env:nanoc6_nomatter]` (without Matter) environments.
-- **Dynamic NVS config & WiFiManager**: MQTT host/port/user/pass and CAN TX/RX GPIOs stored in NVS (`Preferences`), configurable via the `ComfoSense-Setup` captive portal or the authenticated web `/config` page.
-- **Reliability & security**: hardware watchdog (`esp_task_wdt`), MAC-unique DHCP hostname & mDNS (`comfoesp32-<mac>.local`), bounded MQTT buffers/payload parsing, `/config` input validation, `BOOT_BUTTON_PIN` pull-up for Matter reset, and native unit tests + GitHub Actions CI.
+  - **RGB Status LED (WS2812)**: non-blocking state indicator (blue boot, red blink = no Wi-Fi, amber blink = no MQTT, blue blink = Matter pairing, cyan = waiting for CAN, dim green = OK).
+  - **BOOT button (`GPIO9`)**: hold 5 s to reset Matter pairing (`nanoc6`), or hold 3 s to reopen the `WiFiManager` setup portal (`nanoc6_nomatter`).
+  - **Matter & Thread (ESP32-C6)**: `MatterBridge` (`MATTER_ENABLED=1` in `[env:nanoc6]`) exposes fan speed, `auto`/manual `operating_mode`, extract/outdoor temperatures, and humidity via **Matter over Wi-Fi** (pairing QR code & manual code in the web UI, reset via 5 s hold on `GPIO9`). The ESP32-C6 also provides native IEEE 802.15.4 radio hardware for **Thread** (not present on ESP32-S3; Matter-over-Thread is not yet enabled in firmware).
+- **CAN Listen-Only mode (`TWAI_MODE_LISTEN_ONLY`)**: 50 kbit/s, 29-bit extended frames. Configurable via `CAN_LISTEN_ONLY` in `secrets.h` **and** toggled directly from the internal web `/config` page (saved in NVS) with confirmation prompt and automatic reboot when switching between Listen-Only and Normal (Full) mode.
+- **Dynamic NVS config & WiFiManager**: MQTT host/port/user/pass, CAN TX/RX GPIOs, and `can_listen_only` stored in NVS (`Preferences`), configurable via the `ComfoSense-Setup` captive portal (`SETUP_AP_PASS` in `secrets.h`) or the authenticated web `/config` page.
+- **Reliability, security & tests**: HTTP Basic Auth on OTA/web UI (no external jQuery CDN, XSS fix, streamed `/logs`), hardware watchdog (`esp_task_wdt`), MAC-unique DHCP hostname & mDNS (`comfoesp32-<mac>.local`), bounded MQTT buffers/payload parsing, shared pure validation helpers (`src/config/validation.h`), `pio test -e native` (10/10 passing), and GitHub Actions CI covering `esp32s3`, `nanoc6`, and `nanoc6_nomatter`.
 
-Tested builds: `pio test -e native`, `pio run -e esp32s3`, `pio run -e nanoc6`. Hardware tested previously on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) and [Waveshare ESP32-S3-Touch Rev3/Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371).
+Tested builds: `pio test -e native`, `pio run -e esp32s3`, `pio run -e nanoc6`, `pio run -e nanoc6_nomatter`. Hardware tested previously on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) and [Waveshare ESP32-S3-Touch Rev3/Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371).
 
 
+
+## Acknowledgements
+A huge thank you to **[vincentmakes](https://github.com/vincentmakes)**, the original author of **[ComfoSense-Touch](https://github.com/vincentmakes/ComfoSense-Touch)**, from which this repository is forked. This project builds directly on his tremendous work (CAN protocol handling, LVGL touch UI, Waveshare Rev3/Rev4 support, MQTT bridge, and 3D-printed mounts). If you find this project useful, please consider supporting his work on [Ko-fi](https://ko-fi.com/vincentmakes)!
+
+Developed with the assistance of **Gemini**.
 
 ## Introduction
 This project is inspired by the work of many others who successfully managed to replace the hardware bridge from Zehnder called "Comfoconnect LAN C" by an ESP32 + CAN transceiver, namely those ones in particular : https://github.com/vekexasia/comfoair-esp32 & https://github.com/dardhal/comfoair-esp32 and leveraging the excellent work from Michael Arnauts on mapping the CAN frames : https://github.com/michaelarnauts/aiocomfoconnect
@@ -77,13 +95,13 @@ Having this setup will allow you to consume all the sensor data coming from the 
 
 ## How to use : Flashing the firmware in the ESP32 development board
 
-First, rename the "secrets_template.h" file at the top of this repository into "**secrets.h**" and fill in the configuration: 
-Wifi, MQTT config, Night Time Mode, Dimming, Timezone
+`src/secrets.h` is **optional**: if absent, the firmware automatically uses `src/secrets_template.h` defaults (`WIFI_SSID = "*****"`) and opens the setup portal. You can either copy `src/secrets_template.h` to `src/secrets.h` to pre-fill credentials, **or compile directly without `secrets.h` and configure Wi-Fi + MQTT from the UI**:
+- **First-boot captive portal (`WiFiManager`)**: when `WIFI_SSID` is `"*****"`, the ESP32 opens the `ComfoSense-Setup` Wi-Fi AP (password `comfoair123` by default) to configure Wi-Fi and MQTT and save them in NVS.
+- **Built-in Web / OTA server (`http://<device-ip>/`)**: once on your network (default login `admin` / `comfoair`), you can update MQTT (host IP, port, user, password), CAN GPIO pins, Listen-Only mode, view live serial logs & status, pair Matter (`nanoc6`), and upload OTA firmware (`esp32s3` / `nanoc6_nomatter`; OTA upload is disabled on `nanoc6` 4 MB to fit Matter).
 
-In **platformio.in**i, set the path to your device (by default it is **/dev/cu.usbmodem1101**).
+On `esp32s3`, set `upload_port` / `monitor_port` in **platformio.ini** if needed (by default `/dev/cu.usbmodem1101` on macOS; on Windows `nanoc6` auto-detects the COM port).
 
-
-Then compile the code using PlatformIO:
+Then compile and flash using PlatformIO:
 
 ```shell
 # Unit tests (PC, no hardware required)
@@ -99,9 +117,23 @@ pio run -t upload -e nanoc6
 
 # M5Stack NanoC6 headless CAN <-> MQTT bridge (without Matter)
 pio run -e nanoc6_nomatter
+pio run -t upload -e nanoc6_nomatter
 
-pio device monitor -b 115200
+# M5Stack NanoC6 + Unit RS485-ISO (Paul Novus 300 read-only, see README_PAUL_NOVUS.md)
+pio run -e nanoc6_rs485
+pio run -t upload -e nanoc6_rs485
+
+# Serial monitor
+pio device monitor -e nanoc6 -b 115200
 ```
+
+> [!NOTE]
+> **Choosing between MQTT (`nanoc6_nomatter`) and Matter (`nanoc6`)**:
+> - **Prefer MQTT (`nanoc6_nomatter` or `nanoc6` via MQTT)** to get **all 70 Home Assistant entities** (4 airflow temperatures/humidities, m³/h flows, power, efficiency, filter days, bypass, presets, boost buttons, alerts) **and web OTA firmware updates** (`nanoc6_nomatter` uses dual OTA partitions; on `nanoc6`, Matter requires `huge_app.csv` with `NO_OTA=1`, so firmware updates require USB-C).
+> - **Matter (`nanoc6`)** intentionally exposes **5 essential endpoints** (fan speed/mode + extract & outdoor temperature/humidity) due to Matter device-type limits for MVHR-specific metrics and the ESP32-C6's 320 KB RAM budget.
+> - **Home Assistant Matter Server (`nanoc6`)**: Because the ESP32 Matter firmware uses a development/test attestation certificate (`0xFFF1`, not CSA-certified), Home Assistant's **Matter Server** will reject commissioning at step 10.1 (`DeviceAttestation failed`) unless test certificates are allowed. In Home Assistant, go to **Settings → Add-ons / Apps → Matter Server → Configuration**, enable **`test-net DCL`** (`enable_test_net_dcl: true`), save, and restart **Matter Server** before pairing. (You can also open or reset the pairing window from the built-in web UI at `http://<device-ip>/`.)
+
+For Home Assistant dashboards and the N-hour temporary pause setup, see [homeassistant/README.md](homeassistant/README.md).
 That's it ! Check further below for the mounting bracket to install it on the wall and options for dimming the screen (Rev 3 requires hardware changes, Rev 4 works out of the box)
 
 ## Physical Mounting on the wall

@@ -1,0 +1,88 @@
+# Dashboard Lovelace Home Assistant — VMC ComfoAir (Matter)
+# Utilise les 5 entités exposées nativement par MatterBridge (ESP32-C6) :
+#   - fan.salon_haut_vmc (vitesse % + mode auto/low/medium/high)
+#   - sensor.salon_haut_vmc_temperature_2 (Température air extrait)
+#   - sensor.salon_haut_vmc_temperature_3 (Température air extérieur)
+#   - sensor.salon_haut_vmc_humidite_4    (Humidité air extrait)
+#   - sensor.salon_haut_vmc_humidite_5    (Humidité air extérieur)
+
+views:
+  - title: VMC Matter
+    path: vmc-matter
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Ventilation Matter
+            heading_style: title
+            icon: mdi:fan
+          - type: tile
+            entity: fan.salon_haut_vmc
+            name: VMC (Matter)
+            features:
+              - type: fan-speed
+              - type: fan-preset-modes
+                style: icons
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Capteurs Air (Matter)
+            heading_style: title
+            icon: mdi:thermometer-lines
+          - type: tile
+            entity: sensor.salon_haut_vmc_temperature_2
+            name: Air extrait (T°)
+            icon: mdi:home-thermometer-outline
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.salon_haut_vmc_humidite_4
+            name: Air extrait (HR)
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.salon_haut_vmc_temperature_3
+            name: Air extérieur (T°)
+            icon: mdi:thermometer-low
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.salon_haut_vmc_humidite_5
+            name: Air extérieur (HR)
+            icon: mdi:water-percent
+            grid_options:
+              columns: 6
+
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Historique 24h
+            heading_style: title
+            icon: mdi:chart-line
+          - type: history-graph
+            title: Températures (24h)
+            hours_to_show: 24
+            grid_options:
+              columns: 12
+              rows: 4
+            entities:
+              - entity: sensor.salon_haut_vmc_temperature_2
+                name: Air extrait
+              - entity: sensor.salon_haut_vmc_temperature_3
+                name: Air extérieur
+          - type: history-graph
+            title: Humidité (24h)
+            hours_to_show: 24
+            grid_options:
+              columns: 12
+              rows: 4
+            entities:
+              - entity: sensor.salon_haut_vmc_humidite_4
+                name: HR extrait
+              - entity: sensor.salon_haut_vmc_humidite_5
+                name: HR extérieur
