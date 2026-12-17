@@ -9,6 +9,9 @@
 #include "mqtt.h"
 #include "ha_discovery.h"
 #include "../config/app_config.h"
+#include "../serial_logger.h"
+
+#define Serial LogSerial
 
 namespace comfoair {
 
