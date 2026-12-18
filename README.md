@@ -22,7 +22,7 @@ Latest changes on `main`:
 - **Zero-config `secrets.h` & Dynamic NVS**: `src/secrets.h` is optional (`secrets_loader.h` falls back to `secrets_template.h`). MQTT host/port/user/pass, CAN TX/RX GPIOs, `can_listen_only`, and `led_enabled` are stored in NVS (`Preferences`) and configurable via the `ComfoSense-Setup` captive portal or the web `/config` page.
 - **Reliability, security & CI/Releases**: HTTP Basic Auth on OTA/web UI (no external jQuery CDN, XSS fix, streamed `/logs`), hardware watchdog (`esp_task_wdt`), `ComfoSense-Touch` DHCP hostname (`WiFi.setHostname` before `WiFi.mode(WIFI_STA)`), hardened MQTT reconnects (`setKeepAlive(30)` + socket reset), bounded MQTT buffers/payload parsing, shared pure validation helpers (`src/config/validation.h`), `pio test -e native` (11/11 passing), and GitHub Actions CI + automated tag Release builds (`.github/workflows/release.yml`).
 
-Tested builds: `pio test -e native`, `pio run -e esp32s3`, `pio run -e nanoc6`, `pio run -e nanoc6_nomatter`, `pio run -e nanoc6_rs485`. Hardware tested and functional on **M5Stack NanoC6** (`nanoc6` with Matter + MQTT and `nanoc6_nomatter` with MQTT + web OTA), as well as previously on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) and [Waveshare ESP32-S3-Touch Rev3/Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371).
+Tested builds: `pio test -e native`, `pio run -e esp32s3`, `pio run -e nanoc6`, `pio run -e nanoc6_nomatter`, `pio run -e nanoc6_rs485`, `pio run -e nanoc6_zigbee`. Hardware tested and functional on **[M5Stack NanoC6](https://openelab.io/fr/products/nanoc6-dev-kit?_pos=1&_sid=f9736e362&_ss=r)** + **[M5Stack Mini CAN Unit](https://openelab.io/fr/products/m5stack-mini-can-unit?_pos=3&_psq=m5stack+canbus&_psid=0c0365912&_ss=e)** (`nanoc6` with Matter + MQTT and `nanoc6_nomatter` with MQTT + web OTA), as well as previously on [Waveshare ESP32-S3-RS485 CAN](https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371) and [Waveshare ESP32-S3-Touch Rev3/Rev4](https://www.waveshare.com/esp32-s3-touch-lcd-4.htm?&aff_id=142371).
 
 <img width="813" height="540" alt="image" src="https://github.com/user-attachments/assets/8c706295-ba6c-44d5-ae9a-f5bf3d4417ae" />
 
@@ -85,7 +85,7 @@ Watchout that Waveshare also has a 4.3in device which wouldn't work for this pro
 
 3. For the Bridge, this device is ideal: https://www.waveshare.com/esp32-s3-rs485-can.htm?&aff_id=142371 . This firmware is fully compatible with it.
 
-4. Alternative compact bridge: **M5Stack NanoC6 (ESP32-C6, 4 MB flash)** with an external CAN transceiver (`CAN_TX_GPIO` / `CAN_RX_GPIO` configurable in `secrets.h`, defaults: `TX=2`, `RX=1`):
+4. Alternative compact bridge: **[M5Stack NanoC6 (ESP32-C6, 4 MB flash)](https://openelab.io/fr/products/nanoc6-dev-kit?_pos=1&_sid=f9736e362&_ss=r)** with **[M5Stack Mini CAN Unit](https://openelab.io/fr/products/m5stack-mini-can-unit?_pos=3&_psq=m5stack+canbus&_psid=0c0365912&_ss=e)** (or an external CAN transceiver; `CAN_TX_GPIO` / `CAN_RX_GPIO` configurable in `secrets.h` or web UI, defaults: `TX=2`, `RX=1`):
    > [!WARNING]
    > The M5NanoC6 Grove port outputs **5 V** (not 3.3 V), while the **SN65HVD230** transceiver is **3.3 V only** (max 3.6 V). Use either a 5 V → 3.3 V LDO (e.g. AMS1117-3.3) to power the SN65HVD230, an **M5Stack CAN Bus Unit (CA-IS3050G)**, or a **TJA1050** with a voltage divider (`1 kΩ` / `2 kΩ`) on `RX → GPIO1`. Do **not** use SPI-based MCP2515 modules.
 
